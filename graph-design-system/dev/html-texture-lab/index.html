@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en" data-transparency="normal">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <title>HTML texture feasibility test</title>
+  <link rel="stylesheet" href="material.css" />
+  <style>
+    @font-face {
+      font-family: LabFont;
+      src: url(montserrat.woff2) format("woff2");
+      font-weight: 100 900;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #08090b;
+      color: #f5f5f7;
+      font: 15px/1.4 system-ui;
+    }
+    main {
+      width: min(960px, 100%);
+      margin: auto;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 22px;
+      line-height: 30px;
+      margin: 0 0 8px;
+    }
+    p {
+      margin: 0 0 16px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    button,
+    input {
+      font: inherit;
+    }
+    .controls button {
+      padding: 8px 12px;
+      color: inherit;
+      border: 1px solid #444;
+      border-radius: 8px;
+      background: #242426;
+    }
+    .controls input[type="text"] {
+      width: 180px;
+      padding: 8px;
+      color: inherit;
+      background: #18181b;
+      border: 1px solid #444;
+    }
+    .comparison {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+    h2 {
+      font-size: 15px;
+      margin: 0 0 12px;
+      font-weight: 600;
+    }
+    .stage {
+      position: relative;
+      width: min(360px, 100%);
+      height: 420px;
+    }
+    .scene {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      color: #fff;
+      background: #000;
+      font: 15px/21px system-ui;
+      letter-spacing: -0.2px;
+    }
+    .grid {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .node {
+      position: absolute;
+      left: 30px;
+      top: 80px;
+      width: 164px;
+      padding: 16px 20px;
+      border-radius: 20px;
+      background: #202022;
+      text-align: center;
+    }
+    .wrapped {
+      left: 180px;
+      top: 135px;
+      width: 150px;
+    }
+    .rich {
+      position: absolute;
+      top: 224px;
+      left: 24px;
+      width: calc(100% - 48px);
+      padding: 16px;
+      border-radius: 16px;
+      background: #161619;
+    }
+    .rich p {
+      margin: 6px 0;
+    }
+    .rich a {
+      color: #78aeff;
+    }
+    .webfont {
+      font-family: LabFont, system-ui;
+      font-size: 13px;
+    }
+    #texture {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #glass {
+      position: absolute;
+      left: 38px;
+      top: 145px;
+      width: 230px;
+      height: 44px;
+      border-radius: 22px;
+      color: white;
+      padding: 0 12px;
+      touch-action: none;
+      cursor: grab;
+      font: 500 15px system-ui;
+      z-index: 2;
+    }
+    #glass span {
+      pointer-events: none;
+    }
+    #glass[hidden] {
+      display: none;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #151518;
+      padding: 16px;
+      border-radius: 12px;
+      font:
+        12px/1.5 ui-monospace,
+        monospace;
+    }
+    .note {
+      color: #a3a3ad;
+      font-size: 13px;
+      margin-top: 18px;
+    }
+    @media (max-width: 700px) {
+      main {
+        padding: 12px;
+      }
+      .comparison {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <main>
+    <h1>HTML → texture test</h1>
+    <p>
+      Native HTML and SVG remain interactive. The second view uses
+      browser-rasterized HTML uploaded to WebGL. Drag the glass over the native
+      view to inspect the captured backdrop.
+    </p>
+    <div class="controls">
+      <button id="refresh">Capture</button>
+      <button id="benchmark">Measure 8 captures</button>
+      <label><input id="motion" type="checkbox" /> Moving background</label>
+      <label><input id="show-glass" type="checkbox" checked /> Glass</label>
+      <input
+        id="title"
+        type="text"
+        value="Observation"
+        aria-label="Node label"
+      />
+    </div>
+    <div class="comparison">
+      <section>
+        <h2>Native HTML / SVG</h2>
+        <div class="stage" id="native-stage">
+          <div class="scene" id="source">
+            <svg class="grid" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern
+                  id="dots"
+                  width="20"
+                  height="20"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <circle cx="10" cy="10" r=".65" fill="#333" />
+                </pattern>
+                <path id="label-curve" d="M 24 65 Q 180 -15 336 65" />
+              </defs>
+              <rect width="100%" height="100%" fill="url(#dots)" />
+              <rect
+                x="18"
+                y="66"
+                width="190"
+                height="104"
+                rx="30"
+                fill="#101012"
+                stroke="#48484a"
+                stroke-dasharray="1 6"
+                stroke-linecap="round"
+              />
+              <text
+                fill="#aaa"
+                font-size="13"
+                font-weight="500"
+                text-anchor="middle"
+              >
+                <textPath href="#label-curve" startOffset="50%">
+                  A curved group label
+                </textPath>
+              </text>
+              <path
+                d="M 115 178 L 230 210 M 225 202 L 230 210 L 221 211"
+                stroke="#888"
+                stroke-width="1.75"
+                fill="none"
+              />
+            </svg>
+            <div class="node" id="moving-node">Observation</div>
+            <div class="node wrapped">A deliberately wrapped node label</div>
+            <article class="rich">
+              <p><strong>Formatted text</strong> with <em>italic words</em>.</p>
+              <p>A link, <a href="#">kerning: AV fi</a>, and an emoji 🧠.</p>
+              <p class="webfont">Embedded variable font · weight <b>700</b></p>
+              <p dir="rtl">نص عربي للاختبار</p>
+            </article>
+          </div>
+          <button id="glass" class="glass-material">
+            <span>Native HTML glass control</span>
+          </button>
+        </div>
+      </section>
+      <section>
+        <h2>Captured pixels / WebGL</h2>
+        <div class="stage">
+          <canvas id="texture" aria-label="Captured scene"></canvas>
+        </div>
+      </section>
+    </div>
+    <p class="note">
+      SnapDOM 3.3.0 · unchanged production glass shader · full display DPR for
+      the identity texture. This test does not replace the editor renderer.
+      Headless WebKit is not a physical iPhone.
+    </p>
+    <pre id="report">Preparing capture…</pre>
+  </main>
+  <script type="module" src="main.mjs"></script>
+</html>

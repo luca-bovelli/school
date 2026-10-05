@@ -1,5 +1,8 @@
 name: Verify graph editor
 on: [push, pull_request]
+concurrency:
+  group: graph-verify-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest

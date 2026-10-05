@@ -238,13 +238,29 @@ export async function runBrowser(name) {
     await page.waitForFunction(
       () =>
         document.querySelector(".toolbar-graph [data-refracted=true]") &&
-        document.querySelector(".context-menu [data-refracted=true]"),
+        document.querySelector(
+          ".context-menu .glass-surface__backdrop[data-refracted=true]",
+        ),
+    );
+    await page.waitForFunction(() =>
+      [
+        ".toolbar-graph .glass-surface__backdrop",
+        ".context-menu .glass-surface__backdrop",
+      ].every((selector) => {
+        const el = document.querySelector(selector);
+        if (!el || el.dataset.refracted !== "true") return false;
+        const style = getComputedStyle(el);
+        return (
+          style.backgroundColor === "rgba(0, 0, 0, 0)" &&
+          style.backdropFilter === "none"
+        );
+      }),
     );
     check(
       "Context and toolbar share the same active glass material",
       await page.evaluate(() => {
         const a = document.querySelector(
-            ".toolbar-graph [data-refracted=true]",
+            ".toolbar-graph .glass-surface__backdrop[data-refracted=true]",
           ),
           b = document.querySelector(".context-menu [data-refracted=true]");
         return (
@@ -483,7 +499,8 @@ export async function runBrowser(name) {
     );
     await page.keyboard.press("Escape");
     await fixture(page);
-    await page.getByRole("button", { name: "Alpha", exact: true }).dblclick();
+    await page.getByRole("button", { name: "Alpha", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page
       .getByRole("textbox", { name: "Note content", exact: true })
       .fill("Changed note content");

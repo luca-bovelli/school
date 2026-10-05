@@ -1,0 +1,317 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Glass surface lab</title>
+<style>
+html{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0c0d10;color:#f1f2f5;font:14px/1.45 system-ui,-apple-system,sans-serif}button,input,select{font:inherit}button,select{color:inherit;background:#26282e;border:0;border-radius:9px;padding:9px 12px}button{cursor:pointer}button:hover{background:#353944}button.active{background:#375176}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #79b2ff;outline-offset:3px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100dvh}.workspace{display:flex;flex-direction:column;min-width:0;min-height:0}header{padding:18px 22px;display:flex;gap:16px;justify-content:space-between;align-items:center}h1{font-size:17px;margin:0;font-weight:600}header p{margin:3px 0 0;font-size:12px;color:#a6abb7}.switch{display:flex;gap:4px;background:#16181d;padding:4px;border-radius:12px}.switch button{padding:8px 10px;font-size:12px;background:transparent}.switch button.active{background:#375176}
+#stage{flex:1;min-height:300px;position:relative;overflow:hidden;margin:0 14px 14px;border-radius:12px;background:#30333b;touch-action:none}#scene{display:block;position:absolute;inset:0;width:100%;height:100%}#object{position:absolute;touch-action:none;cursor:grab;display:grid;place-items:center;user-select:none}#object.dragging{cursor:grabbing}#object-label{pointer-events:none;text-align:center;font-size:15px;font-weight:600;color:white;text-shadow:0 1px 5px #0008}#object-label span{display:block;font-size:11px;font-weight:400;opacity:.85;margin-top:4px}#resize{position:absolute;right:-9px;bottom:-9px;width:28px;height:28px;border-radius:50%;background:#121720d9;border:1px solid #ffffff50;cursor:nwse-resize;display:grid;place-items:center}#resize svg{width:14px;height:14px}#legend{position:absolute;bottom:14px;left:14px;right:45px;background:#151921dd;color:#f4f5f7;padding:9px 12px;border-radius:9px;font-size:11px;pointer-events:none;max-width:610px}#error{position:absolute;inset:0;padding:25px;color:#ff8484;background:#16181d;display:none}
+aside{overflow:auto;border-left:1px solid #24262c;padding:20px}h2{font-size:12px;color:#a9aebb;font-weight:600;letter-spacing:.02em;margin:20px 0 10px}h2:first-child{margin-top:0}label.control{display:block;margin:12px 0}label.control>span{display:flex;justify-content:space-between;gap:12px;font-size:12px}output{color:#d5e3ff;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:#83b4ff;margin:8px 0 0;cursor:ew-resize;min-height:22px}select{width:100%}small{display:block;font-size:11px;color:#a6abb7;margin:8px 0}.equation{font:12px/1.7 ui-monospace,monospace;color:#c8ddff;background:#191c23;padding:12px;border-radius:9px;overflow-wrap:anywhere}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:11px;padding:8px}.maps{display:grid;grid-template-columns:1fr 1fr;gap:8px}.maps figure{margin:0}.maps img{width:100%;display:block;background:repeating-conic-gradient(#222 0 25%,#171717 0 50%) 0/12px 12px;border-radius:7px}.maps figcaption{font-size:10px;color:#a6abb7;margin-top:5px}.note{font-size:12px;color:#bcc1cc}.note strong{color:#eceff5}a{color:#93c2ff}.dim{opacity:.5}
+@media(max-width:740px){main{display:flex;flex-direction:column;height:auto}.workspace{height:60dvh;min-height:410px}aside{border-left:0;border-top:1px solid #24262c;overflow:visible;padding:18px}header{padding:14px;gap:8px}header p{max-width:180px}.switch button{font-size:11px;padding:7px}.maps img{max-height:160px;object-fit:contain}}
+</style>
+<main><section class="workspace">
+<header><div><h1>Glass surface lab</h1><p>Drag the surface. Resize from its lower-right handle.</p></div><div class="switch" aria-label="Surface model"><button id="current" data-model="0">Current shader</button><button id="analytic" data-model="1" class="active">Analytic surface</button></div></header>
+<div id="stage"><canvas id="scene"></canvas><div id="object" tabindex="0" aria-label="Draggable glass surface"><div id="object-label">Glass<span>Original optics · flattened lighting</span></div><button id="resize" aria-label="Resize glass"><svg viewBox="0 0 16 16" fill="none" stroke="white" stroke-width="1.4" stroke-linecap="round"><path d="M5 12 12 5M9 12l3-3"/></svg></button></div><div id="legend"></div><div id="error"></div></div></section>
+<aside><h2>Inspect</h2><label for="view"><small>Rendered view</small></label>
+<select id="view"><option value="0">Glass</option><option value="1">Refraction normal map</option><option value="2">Lighting normal map</option><option value="3">Displacement map</option><option value="4">Height map</option><option value="5">Lighting only</option></select><div id="controls"></div>
+<h2>Surface equation</h2><div class="equation" id="equation"></div><small id="model-note"></small>
+<h2>Export this surface</h2><div class="actions"><button data-export="1">Optical normal PNG</button><button data-export="2">Lighting normal PNG</button><button data-export="3">Displacement PNG</button><button data-export="4" id="height-export">Height PNG</button><button data-export="5">Lighting PNG</button><button id="reset">Reset</button></div>
+<h2>Current shader maps</h2><div class="maps"><figure><a href="current-normal.png" target="_blank"><img id="current-normal" alt="Normal map of the current shader"></a><figcaption>RGB = (N + 1) / 2</figcaption></figure><figure><a href="current-displacement.png" target="_blank"><img id="current-displacement" alt="Displacement map of the current shader"></a><figcaption>RG = 0.5 + offset / 16px</figcaption></figure></div><small>Fixed reference: 320 × 180px, radius 20px, bevel 14px, IOR 1.46. Neutral gray means no displacement. Green points down the screen.</small>
+<h2>What changes?</h2><p class="note">The revised surface uses your normalized axis equation in all three dimensions, with cap height r. <strong>Lighting z scale</strong> changes only its lighting normals; refraction still uses the unscaled surface and height.</p>
+<p class="note">The revised model refracts through the front and rear of the same symmetric analytic solid. Ray intersections are solved numerically; normals are analytic derivatives. Magenta marks total internal reflection or a ray that cannot reach the background. Internal reflection bounces are not traced.</p><small>Prototype only. The graph notebook is unchanged.</small></aside></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),stage=$('stage'),canvas=$('scene'),object=$('object');
+const defaults={model:1,view:0,w:320,h:180,r:20,n:2,flatness:.75,zScale:.2,ior:1.46,cell:32};
+const state={...defaults,x:160,y:160};
+let width=1,height=1,dpr=1,drag=null,queued=false;
+const controls=[
+ ['w','Width',100,560,1,'px'],['h','Height',60,360,1,'px'],['r','Shape parameter r',4,90,1,'px'],
+ ['n','Shape n',.091,1,.001,''],['flatness','Cap flatness',0,1,.001,''],
+ ['zScale','Lighting z scale',.03,1,.01,'×'],['ior','Index of refraction',1.05,1.8,.01,''],
+ ['cell','Checker size',12,72,1,'px']
+];
+for(const [key,label,min,max,step,unit] of controls){
+ const row=document.createElement('label');row.className='control';row.id='control-'+key;
+ row.innerHTML='<span>'+label+'<output id="out-'+key+'"></output></span><input id="input-'+key+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+state[key]+'">';
+ row.querySelector('input').addEventListener('input',e=>{const value=+e.target.value;state[key]=key==='n'?(value===1?Infinity:value/(1-value)):value;clampState();if(key==='cell')paintBackground();sync();schedule()});$('controls').append(row);
+}
+const vertex='attribute vec2 position;varying vec2 uv;void main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}';
+const colours=[
+ 'vec3 linearColour(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}',
+ 'vec3 displayColour(vec3 c){c=max(c,vec3(0.));return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));}'
+].join('\n');
+const geometry=`
+uniform vec4 rectangle;uniform float corner;uniform float model;uniform float shapeSoftness;uniform float capFlatness;uniform float lightScale;uniform float ior;
+// q + sqrt(q*q+e*e), evaluated without cancellation for negative q.
+float positivePart(float q,float e){float root=sqrt(q*q+e*e);return q<0.?e*e/max(root-q,.00000001):q+root;}
+float axisValue(float x,float halfExtent,out float derivative){
+ float e=corner*shapeSoftness,q=abs(x)-(halfExtent-corner);
+ float root=sqrt(q*q+e*e),v=positivePart(q,e);
+ float v0=positivePart(corner-halfExtent,e),v1=positivePart(corner,e);
+ float denominator=max((v1-v0)*(v1+v0),.00000001);
+ derivative=2.*v*v/max(root,.00000001)/denominator*sign(x);
+ return max(0.,(v-v0)*(v+v0)/denominator);
+}
+float axisInverse(float value,float halfExtent){
+ float e=corner*shapeSoftness,v0=positivePart(corner-halfExtent,e),v1=positivePart(corner,e);
+ float v=sqrt(max(0.,v0*v0+(v1-v0)*(v1+v0)*value));
+ return halfExtent-corner+.5*(v-e*e/max(v,.00000001));
+}
+float solidValue(vec3 p){
+ float dx,dy,dz;
+ float s=axisValue(p.x,rectangle.z*.5,dx)+axisValue(p.y,rectangle.w*.5,dy);
+ if(capFlatness>=1.)return max(s,abs(p.z)/corner)-1.;
+ if(abs(p.z)>corner)return max(abs(p.z)/corner-1.,.000001);
+ float a=axisValue(p.z,corner,dz),q=1.-capFlatness;
+ return s+q*a/max(.0000001,1.-capFlatness*a)-1.;
+}
+vec3 solidNormal(vec3 p){
+ float dx,dy,dz;float ax=axisValue(p.x,rectangle.z*.5,dx),ay=axisValue(p.y,rectangle.w*.5,dy);
+ if(capFlatness>=1.){
+  if(abs(p.z)/corner>=ax+ay)return vec3(0.,0.,sign(p.z));
+  return normalize(vec3(dx,dy,0.));
+ }
+ float a=axisValue(p.z,corner,dz),denominator=max(.0000001,1.-capFlatness*a);
+ return normalize(vec3(dx,dy,(1.-capFlatness)*dz/(denominator*denominator)));
+}
+void surface(vec2 p,out float distance,out vec3 optical,out vec3 lighting,out float z,out float bevel){
+ vec2 halfSize=rectangle.zw*.5;
+ if(model<.5){
+  vec2 q=abs(p)-(halfSize-vec2(corner)),outside=max(q,vec2(0.));
+  distance=length(outside)+min(max(q.x,q.y),0.)-corner;
+  vec2 gradient=length(outside)>.001?normalize(outside)*sign(p):(q.x>q.y?vec2(sign(p.x),0.):vec2(0.,sign(p.y)));
+  float bevelWidth=min(14.,min(rectangle.z,rectangle.w)*.42);
+  bevel=1.-smoothstep(0.,bevelWidth,max(0.,-distance));
+  float angle=bevel*1.18;
+  optical=normalize(vec3(gradient*sin(angle),cos(angle)));
+  lighting=optical;z=0.;
+ }else{
+  float dx,dy;float sum=axisValue(p.x,halfSize.x,dx)+axisValue(p.y,halfSize.y,dy);
+  // This estimate controls antialiasing only. It does not generate height or normals.
+  distance=(sum-1.)/max(length(vec2(dx,dy)),.00001);
+  float remaining=clamp(1.-sum,0.,1.),q=1.-capFlatness;
+  if(capFlatness>=1.){z=corner;optical=vec3(0.,0.,1.);lighting=optical;}
+  else{
+   float denominator=q+capFlatness*remaining;
+   float vertical=remaining/max(denominator,.00000001);
+   z=axisInverse(vertical,corner);
+   float dz;float unused=axisValue(z,corner,dz);
+   float slope=q/max(denominator*denominator,.00000001);
+   vec3 g=vec3(slope*dx,slope*dy,dz);
+   optical=normalize(g);
+   lighting=normalize(vec3(g.xy,g.z/lightScale));
+  }
+  bevel=1.;
+ }
+}
+vec2 displacement(vec2 p,vec3 normal,float z,out float tir){
+ vec3 inside=refract(vec3(0.,0.,-1.),normal,1./ior);
+ if(model<.5){
+  float k=1.-ior*ior*(1.-inside.z*inside.z);tir=step(k,0.);
+  vec3 leaving=refract(inside,vec3(0.,0.,1.),ior);
+  return inside.xy/max(.25,abs(inside.z))*8.+leaving.xy/max(.25,abs(leaving.z))*2.;
+ }
+ // Intersect the refracted ray with the same symmetric 3D solid.
+ vec3 entry=vec3(p,z);float low=.00001,high=length(vec3(rectangle.zw,corner*2.))+1.;
+ for(int iteration=0;iteration<18;iteration++){
+  float middle=(low+high)*.5;
+  if(solidValue(entry+inside*middle)<=0.)low=middle;else high=middle;
+ }
+ vec3 exitPoint=entry+inside*((low+high)*.5);
+ vec3 leaving=refract(inside,-solidNormal(exitPoint),ior);
+ tir=dot(leaving,leaving)<.01||leaving.z>=-.00001?1.:0.;
+ if(tir>.5)return vec2(0.);
+ float travel=max(0.,(-corner-2.-exitPoint.z)/leaving.z);
+ return exitPoint.xy+leaving.xy*travel-p;
+}
+`;
+const mainFragment=`
+precision highp float;varying vec2 uv;
+uniform sampler2D original;uniform sampler2D filtered;uniform vec2 viewport;uniform float view;uniform float exporting;uniform vec2 pointer;
+COLORS
+GEOMETRY
+float environmentLobe(vec3 normal,vec3 light){vec2 delta=vec2(normal.x-light.x,normal.z-light.z)/vec2(.70,.085);return smoothstep(0.,.22,normal.y*sign(light.y))*exp(-.5*dot(delta,delta));}
+void main(){
+ vec2 screen=vec2(uv.x,1.-uv.y)*viewport,p=screen-(rectangle.xy+rectangle.zw*.5);
+ vec3 n,nl;float d,z,bevel;surface(p,d,n,nl,z,bevel);
+ float coverage=1.-smoothstep(-.65,.65,d);
+ if(d>.7){
+  if(exporting>.5){gl_FragColor=vec4(0.);return;}
+  gl_FragColor=vec4(view>.5?vec3(.035,.042,.055):texture2D(original,uv).rgb,1.);return;
+ }
+ float brightness=abs(nl.y)*(1.-abs(nl.x));
+ vec3 illumination=vec3(brightness*.14);
+ if(model<.5){
+  vec2 response=clamp((pointer-(rectangle.xy+rectangle.zw*.5))/viewport,vec2(-.25),vec2(.25));
+  vec3 topLight=normalize(vec3(response.x*.3,-.84+response.y*.15,.54)),bottomLight=normalize(vec3(-response.x*.2,.88+response.y*.1,.48));
+  float top=environmentLobe(nl,topLight),bottom=environmentLobe(nl,bottomLight);
+  float f0=pow((ior-1.)/(ior+1.),2.),fresnel=f0+(1.-f0)*pow(1.-n.z,5.);
+  illumination=vec3(.004)+vec3(top*.11+bottom*.06+fresnel*.015)*bevel;
+ }
+ float tir=0.;vec2 bend=vec2(0.);
+ if(view<.5||(view>2.5&&view<3.5))bend=displacement(p,n,z,tir);
+ vec3 colour;
+ if(view<.5){
+  vec2 coord=clamp((screen+bend)/viewport,vec2(0.),vec2(1.));coord.y=1.-coord.y;
+  vec3 transmission=linearColour(texture2D(filtered,coord).rgb)*vec3(.88,.89,.91);
+  if(tir>.5)transmission=vec3(0.);
+  colour=displayColour(transmission+illumination);
+ }else if(view<1.5)colour=n*.5+.5;
+ else if(view<2.5)colour=nl*.5+.5;
+ else if(view<3.5)colour=tir>.5?vec3(1.,0.,1.):vec3(clamp(.5+bend/mix(16.,128.,model),vec2(0.),vec2(1.)),.5);
+ else if(view<4.5)colour=model<.5?vec3(.24):vec3(z/corner);
+ else colour=model<.5?displayColour(illumination):vec3(brightness);
+ if(exporting>.5){gl_FragColor=vec4(colour,coverage);return;}
+ vec3 outside=view>.5?vec3(.035,.042,.055):texture2D(original,uv).rgb;
+ gl_FragColor=vec4(mix(outside,colour,coverage),1.);
+}
+`.replace('COLORS',colours).replace('GEOMETRY',geometry);
+const blurFragment=[
+ 'precision highp float;varying vec2 uv;uniform sampler2D scene;uniform vec2 texel;uniform vec2 direction;',colours,
+ 'void main(){vec3 c=vec3(0.);float total=0.;for(int i=-4;i<=4;i++){float a=float(i),w=exp(-.5*pow(a/1.35,2.));c+=linearColour(texture2D(scene,clamp(uv+direction*texel*a,vec2(0.),vec2(1.))).rgb)*w;total+=w;}gl_FragColor=vec4(displayColour(c/total),1.);}'
+].join('\n');
+let gl,program,blurProgram,rawTexture,filteredTexture,intermediateTexture,framebuffer,background,uniforms={},blurUniforms={};
+try{
+ gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});
+ if(!gl)throw Error('WebGL is unavailable');
+ const compile=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
+ const makeProgram=fragment=>{const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p};
+ program=makeProgram(mainFragment);blurProgram=makeProgram(blurFragment);
+ const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ for(const p of [program,blurProgram]){gl.useProgram(p);const a=gl.getAttribLocation(p,'position');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0)}
+ const texture=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const parameter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,parameter,gl.LINEAR);for(const parameter of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,parameter,gl.CLAMP_TO_EDGE);return t};
+ rawTexture=texture();filteredTexture=texture();intermediateTexture=texture();framebuffer=gl.createFramebuffer();background=document.createElement('canvas');
+ for(const name of ['original','filtered','viewport','rectangle','corner','model','shapeSoftness','capFlatness','lightScale','ior','view','exporting','pointer'])uniforms[name]=gl.getUniformLocation(program,name);
+ for(const name of ['scene','texel','direction'])blurUniforms[name]=gl.getUniformLocation(blurProgram,name);
+}catch(e){$('error').style.display='block';$('error').textContent=String(e);throw e}
+function clampState(){
+ state.w=Math.round(Math.max(100,Math.min(state.w,width-24)));
+ state.h=Math.round(Math.max(60,Math.min(state.h,height-55)));
+ state.r=Math.max(4,Math.min(state.r,Math.min(state.w,state.h)/2));
+ state.x=Math.max(12,Math.min(state.x,width-state.w-12));
+ state.y=Math.max(12,Math.min(state.y,height-state.h-42));
+}
+function sync(){
+ $('view').value=String(state.view);
+ for(const [key,,,max,,unit] of controls){
+  $('input-'+key).value=key==='n'?(state.n===Infinity?1:state.n/(1+state.n)):state[key];$('out-'+key).textContent=state[key]===Infinity?'∞':(Number.isInteger(state[key])?state[key]:state[key].toFixed(key==='flatness'?3:2))+(unit?' '+unit:'');
+  const disabled=state.model===0&&['n','flatness','zScale'].includes(key);
+  $('input-'+key).disabled=disabled;$('control-'+key).classList.toggle('dim',disabled);
+ }
+ $('input-r').max=Math.min(state.w,state.h)/2;
+ $('input-w').max=Math.min(560,width-24);$('input-h').max=Math.min(360,height-55);
+ object.style.cssText='left:'+state.x+'px;top:'+state.y+'px;width:'+state.w+'px;height:'+state.h+'px';
+ $('object-label').style.visibility=state.view===0?'visible':'hidden';
+ $('object-label').innerHTML=state.model?'Glass<span>Original optics · flattened lighting</span>':'Glass<span>Current 14px bevel</span>';
+ $('current').classList.toggle('active',state.model===0);$('analytic').classList.toggle('active',state.model===1);
+ $('height-export').disabled=state.model===0;
+ $('equation').innerHTML=state.model===0?'Circular rectangle SDF<br>Original 14px bevel':'A<sub>w</sub>(x) + A<sub>h</sub>(y) + B<sub>f</sub>(A<sub>2r</sub>(z)) = 1<br>B<sub>f</sub>(v) = (1 − f)v / (1 − fv)<br>Cap height = r = '+state.r+'px<br>Center thickness = '+(state.r*2)+'px<br>N<sub>optics</sub> = normalize(∇F)<br>N<sub>light</sub> = normalize(Fx, Fy, Fz / k)<br>L = |Ny| (1 − |Nx|)';
+ $('model-note').textContent=state.model?'A is your revised normalized axis equation; w/h are full dimensions. n = 2 by default; n → ∞ reaches rounded rectangles. f = 0 uses the unchanged 3D extension; f → 1 approaches a flat cap without large powers.':'This shader assigns a tilt to an edge-distance profile. It has no explicit height field. Its optical and lighting normal maps are identical.';
+ const legends=['Checker is a real scene texture. Refraction follows the optical normal; labels remain sharp.','RGB = (normal + 1) / 2. Red: right; green: down; blue: toward you.','Lighting normal uses inverse-transpose z scaling. The optical normal stays unchanged.','Red/green encode x/y offsets. Revised map: 0.5 + displacement / 128px; current map: /16px. Gray = zero; saturated channels clip; magenta = no transmitted background ray.','White = cap height r; black = zero. Current shader has no explicit height map.','Revised surface: grayscale is exactly |Ny| × (1 − |Nx|), using the z-scaled lighting normal.'];
+ $('legend').textContent=legends[state.view];
+}
+function paintBackground(){
+ if(!background)return;
+ background.width=Math.ceil(width);background.height=Math.ceil(height);
+ const c=background.getContext('2d'),cell=state.cell;
+ for(let y=0;y<height;y+=cell)for(let x=0;x<width;x+=cell){c.fillStyle=(Math.floor(x/cell)+Math.floor(y/cell))%2?'#848a96':'#d8dce4';c.fillRect(x,y,cell,cell)}
+ c.strokeStyle='#dc4772';c.lineWidth=2;c.beginPath();c.moveTo(0,height*.41);c.lineTo(width,height*.41);c.stroke();
+ c.strokeStyle='#2564cb';c.lineWidth=2;c.beginPath();c.moveTo(width*.45,0);c.lineTo(width*.45,height);c.stroke();
+ c.fillStyle='#18202b';c.font='600 22px Arial';c.fillText('The surface bends this background',38,height*.52);
+ c.font='12px monospace';c.fillText('screen-space checker · '+cell+'px squares',38,height*.52+25);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rawTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,background);
+ for(const t of [intermediateTexture,filteredTexture]){gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,background.width,background.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null)}
+ gl.useProgram(blurProgram);gl.uniform1i(blurUniforms.scene,0);gl.uniform2f(blurUniforms.texel,1/background.width,1/background.height);gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);gl.viewport(0,0,background.width,background.height);
+ for(let pass=0;pass<2;pass++){gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,pass?filteredTexture:intermediateTexture,0);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete blur framebuffer');gl.bindTexture(gl.TEXTURE_2D,pass?intermediateTexture:rawTexture);gl.uniform2f(blurUniforms.direction,pass?0:1,pass?1:0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
+function draw(exporting=false,parameters=state,target=null){
+ gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.frame:null);gl.viewport(0,0,target?target.width:canvas.width,target?target.height:canvas.height);gl.useProgram(program);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,rawTexture);gl.uniform1i(uniforms.original,0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,filteredTexture);gl.uniform1i(uniforms.filtered,1);
+ gl.uniform2f(uniforms.viewport,exporting?parameters.w:width,exporting?parameters.h:height);
+ gl.uniform4f(uniforms.rectangle,exporting?0:parameters.x,exporting?0:parameters.y,parameters.w,parameters.h);
+ for(const [name,key] of [['corner','r'],['model','model'],['capFlatness','flatness'],['lightScale','zScale'],['ior','ior'],['view','view']])gl.uniform1f(uniforms[name],parameters[key]);
+ gl.uniform1f(uniforms.shapeSoftness,1/parameters.n);
+ gl.uniform1f(uniforms.exporting,exporting?1:0);gl.uniform2f(uniforms.pointer,-1000,-1000);
+ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
+function resize(){
+ const r=stage.getBoundingClientRect();width=r.width;height=r.height;dpr=Math.min(devicePixelRatio||1,1.5);
+ canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);clampState();paintBackground();sync();draw();
+}
+function contains(x,y){
+ const px=Math.abs(x-state.x-state.w/2),py=Math.abs(y-state.y-state.h/2);
+ if(state.model===1)return axis(px,state.w/2).value+axis(py,state.h/2).value<=1;
+ const qx=px-(state.w/2-state.r),qy=py-(state.h/2-state.r);
+ return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-state.r<=0;
+}
+stage.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;const rect=stage.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+ const mode=e.target.closest('#resize')?'resize':'drag';if(mode==='drag'&&!contains(x,y))return;
+ drag={id:e.pointerId,mode,x:e.clientX,y:e.clientY,original:{...state}};stage.setPointerCapture(e.pointerId);object.classList.add('dragging');e.preventDefault();
+});
+stage.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(drag.mode==='resize'){state.w=drag.original.w+dx;state.h=drag.original.h+dy}else{state.x=drag.original.x+dx;state.y=drag.original.y+dy}
+ clampState();sync();schedule();
+});
+function endDrag(){drag=null;object.classList.remove('dragging')}
+stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
+object.addEventListener('keydown',e=>{const delta=e.shiftKey?10:1;let handled=true;if(e.key==='ArrowLeft')state.x-=delta;else if(e.key==='ArrowRight')state.x+=delta;else if(e.key==='ArrowUp')state.y-=delta;else if(e.key==='ArrowDown')state.y+=delta;else handled=false;if(handled){e.preventDefault();clampState();sync();schedule()}});
+document.querySelectorAll('[data-model]').forEach(button=>button.addEventListener('click',()=>{state.model=+button.dataset.model;sync();schedule()}));
+$('view').addEventListener('change',e=>{state.view=+e.target.value;sync();schedule()});
+$('reset').addEventListener('click',()=>{Object.assign(state,defaults,{x:(width-defaults.w)/2,y:(height-defaults.h)/2});$('view').value='0';clampState();paintBackground();sync();schedule()});
+const mapTarget={frame:gl.createFramebuffer(),texture:gl.createTexture(),width:0,height:0};
+function exportMap(view,parameters=state){
+ const w=Math.round(parameters.w*3),h=Math.round(parameters.h*3);
+ if(w!==mapTarget.width||h!==mapTarget.height){
+  mapTarget.width=w;mapTarget.height=h;gl.bindTexture(gl.TEXTURE_2D,mapTarget.texture);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,mapTarget.frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,mapTarget.texture,0);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete map framebuffer');
+ }
+ draw(true,{...parameters,view},mapTarget);
+ const pixels=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+ const image=document.createElement('canvas');image.width=w;image.height=h;const context=image.getContext('2d'),data=context.createImageData(w,h);
+ for(let row=0;row<h;row++)data.data.set(pixels.subarray((h-row-1)*w*4,(h-row)*w*4),row*w*4);
+ context.putImageData(data,0,0);const png=image.toDataURL('image/png');draw();return png;
+}
+document.querySelectorAll('[data-export]').forEach(button=>button.addEventListener('click',()=>{
+ const view=+button.dataset.export;const a=document.createElement('a');a.href=exportMap(view);a.download=(state.model?'analytic':'current')+'-'+['','normal','lighting-normal','displacement','height','lighting'][view]+'.png';a.click();
+}));
+
+function positivePart(q,e){return q<0?e*e/(Math.hypot(q,e)-q):q+Math.hypot(q,e)}
+function axis(x,halfExtent,parameters=state){
+ const e=parameters.r/parameters.n,q=Math.abs(x)-(halfExtent-parameters.r),root=Math.hypot(q,e);
+ const v=positivePart(q,e),v0=positivePart(parameters.r-halfExtent,e),v1=positivePart(parameters.r,e);
+ const denominator=(v1-v0)*(v1+v0);
+ return {value:(v-v0)*(v+v0)/denominator,derivative:root===0?0:2*v*v/root/denominator*Math.sign(x)};
+}
+function inverseAxis(value,halfExtent,parameters=state){
+ const e=parameters.r/parameters.n,v0=positivePart(parameters.r-halfExtent,e),v1=positivePart(parameters.r,e);
+ const v=Math.sqrt(Math.max(0,v0*v0+(v1-v0)*(v1+v0)*value));
+ return halfExtent-parameters.r+(v===0?0:.5*(v-e*e/v));
+}
+function sampleSurface(x,y,parameters=state){
+ const ax=axis(x,parameters.w/2,parameters),ay=axis(y,parameters.h/2,parameters),sum=ax.value+ay.value;
+ const u=Math.max(0,1-sum),q=1-parameters.flatness;
+ if(q===0)return {sum,z:parameters.r,optical:[0,0,1],lighting:[0,0,1],brightness:0};
+ const den=q+parameters.flatness*u,v=u/den,z=inverseAxis(v,parameters.r,parameters),az=axis(z,parameters.r,parameters),slope=q/(den*den);
+ const normalize=a=>{const length=Math.hypot(...a);return a.map(value=>value/length)};
+ const g=[slope*ax.derivative,slope*ay.derivative,az.derivative],optical=normalize(g),lighting=normalize([g[0],g[1],g[2]/parameters.zScale]);
+ return {sum,z,optical,lighting,brightness:Math.abs(lighting[1])*(1-Math.abs(lighting[0]))};
+}
+function solidField(x,y,z,parameters=state){
+ const sum=axis(x,parameters.w/2,parameters).value+axis(y,parameters.h/2,parameters).value;
+ if(parameters.flatness===1)return Math.max(sum,Math.abs(z)/parameters.r)-1;
+ const a=axis(z,parameters.r,parameters).value;
+ return sum+(1-parameters.flatness)*a/(1-parameters.flatness*a)-1;
+}
+
+window.glassLab={state,exportMap,axis,inverseAxis,solidField,sample:sampleSurface,set(values){Object.assign(state,values);clampState();sync();draw()}};
+new ResizeObserver(resize).observe(stage);resize();state.x=(width-state.w)/2;state.y=(height-state.h)/2;sync();draw();
+const fixed={...defaults,model:0,w:320,h:180,r:20};
+$('current-normal').src=exportMap(1,fixed);$('current-displacement').src=exportMap(3,fixed);
+</script></html>

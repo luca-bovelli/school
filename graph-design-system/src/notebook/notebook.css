@@ -1,0 +1,1628 @@
+/* Graph Notes — controls above a quiet, matte canvas. */
+.notebook-page {
+  overflow: hidden;
+  touch-action: none;
+  background: #000;
+}
+.notebook-app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #000;
+  color: var(--primary);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+.graph-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: default;
+}
+.graph-canvas.is-dragging {
+  cursor: grabbing;
+}
+.graph-canvas.is-panning {
+  cursor: grab;
+}
+.graph-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.graph-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.graph-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.graph-node-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: max-content;
+  max-width: 240px;
+  min-width: 120px;
+  min-height: 60px;
+  padding: 16px 20px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  background: var(--graph-node);
+  color: var(--primary);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  touch-action: none;
+  cursor: grab;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.graph-node-face:hover {
+  background: var(--graph-node-hover);
+  border-color: var(--control-border);
+}
+.graph-node.selected .graph-node-face {
+  border-color: var(--graph-selected);
+  box-shadow: 0 0 0 1px var(--graph-selected);
+  background: var(--graph-node-hover);
+}
+.graph-node.held .graph-node-face {
+  transform: scale(1.035);
+  transition: transform 180ms ease-out;
+}
+.note-content-mark {
+  width: 4px;
+  height: 4px;
+  background: var(--muted);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.graph-connector {
+  position: absolute;
+  right: -34px;
+  top: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  touch-action: none;
+  cursor: crosshair;
+  z-index: 3;
+}
+.graph-connector span {
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  border: 2px solid #000;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.graph-connector:hover span {
+  width: 12px;
+  height: 12px;
+}
+.graph-brackets {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+  vector-effect: non-scaling-stroke;
+}
+.graph-group-label {
+  fill: var(--secondary);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.graph-group.selected .graph-group-label {
+  fill: var(--accent);
+}
+.graph-edge {
+  fill: none;
+  stroke: var(--graph-edge);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.graph-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 20;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+}
+.graph-connection.selected .graph-edge {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.graph-edge-label {
+  fill: var(--secondary);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+.graph-connect-preview {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.graph-marquee {
+  pointer-events: none;
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.graph-node-label {
+  min-width: 0;
+}
+
+.drop-notice {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  max-width: 220px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  padding: 9px 14px;
+  background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 20px;
+  color: #fff;
+  backdrop-filter: blur(16px);
+}
+.notebook-header {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(22px + env(safe-area-inset-top)) 28px 20px;
+  gap: 20px;
+  z-index: 12;
+  background: linear-gradient(#000 0%, rgb(0 0 0 / 65%) 60%, transparent 100%);
+}
+.notebook-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.notebook-identity h1 {
+  margin: 0;
+  font-size: 25px;
+  line-height: 30px;
+  letter-spacing: -0.8px;
+  font-weight: 650;
+}
+.notebook-identity > span {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+}
+.header-controls {
+  pointer-events: auto;
+}
+.notebook-app .glass-surface__backdrop:not(.material-transparent) {
+  border-radius: 999px !important;
+}
+.notebook-app .context-menu .glass-surface__backdrop {
+  border-radius: 26px !important;
+}
+.notebook-app .glass-button__cell {
+  border-radius: 999px !important;
+}
+.notebook-app .glass-button__icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+.notebook-app .glass-divider {
+  background: rgb(255 255 255 / 9%);
+}
+.notebook-app .glass-cell {
+  font-size: 16px;
+}
+.notebook-app .context-menu__row {
+  min-height: 44px;
+  padding-inline: 16px !important;
+}
+.notebook-app .context-menu__label {
+  font-size: 16px;
+  line-height: 22px !important;
+  letter-spacing: -0.25px;
+}
+.notebook-app .context-menu__row svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+}
+.notebook-app .context-menu__accessory {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.notebook-menu {
+  position: fixed;
+  z-index: 200;
+  transform-origin: top right;
+  font-family: inherit;
+}
+.notebook-menu .material-glass {
+  --glass-filter: blur(28px) saturate(150%);
+  background-color: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+}
+.notebook-menu .context-menu__row {
+  min-height: 44px;
+}
+.notebook-menu .context-menu__label {
+  font-size: 16px;
+  line-height: 22px !important;
+  letter-spacing: -0.2px;
+}
+.notebook-menu kbd {
+  font: 12px/18px inherit;
+  color: var(--secondary);
+}
+.history-controls {
+  position: absolute;
+  left: 28px;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  z-index: 12;
+}
+.history-controls .glass-button__icon svg {
+  width: 20px;
+  height: 20px;
+}
+.selection-actions {
+  position: absolute;
+  bottom: calc(
+    24px + env(safe-area-inset-bottom) + var(--keyboard-offset, 0px)
+  );
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+}
+.selection-actions .glass-surface {
+  max-width: 100%;
+}
+.selection-summary {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.zoom-indicator {
+  position: absolute;
+  bottom: 32px;
+  right: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--secondary);
+  font-size: 12px;
+  border-radius: 16px;
+  transition: background 160ms;
+}
+.zoom-indicator:hover {
+  background: var(--surface);
+  color: #fff;
+}
+.notebook-toast {
+  position: absolute;
+  z-index: 30;
+  top: calc(16px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 17px;
+  border-radius: 999px;
+  max-width: calc(100% - 32px);
+  font-size: 14px;
+  line-height: 19px;
+}
+.notebook-toast svg {
+  color: var(--green);
+  flex-shrink: 0;
+}
+.notebook-toast button {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding: 0 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.recovery-notice {
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 16px;
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface));
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: 24px;
+  z-index: 30;
+  font-size: 13px;
+}
+.notebook-sheet {
+  position: fixed;
+  left: auto;
+  right: 20px;
+  top: 92px;
+  bottom: 24px;
+  margin: 0;
+  width: min(420px, calc(100vw - 40px));
+  max-width: none;
+  max-height: calc(100dvh - 116px);
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 30px;
+  background: var(--surface);
+  color: var(--primary);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.4;
+  box-shadow: 0 20px 100px rgb(0 0 0 / 60%);
+  overflow: hidden;
+  transform-origin: bottom center;
+  animation: none;
+}
+.notebook-sheet::backdrop {
+  background: rgb(0 0 0 / 26%);
+  backdrop-filter: blur(2px);
+}
+.sheet-grabber {
+  display: none;
+}
+.sheet-header {
+  height: 78px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 20px 12px 24px;
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+}
+.sheet-header > span {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+.sheet-header .glass-surface__backdrop {
+  border-radius: 999px !important;
+}
+.sheet-header .glass-button__icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+.done-control {
+  color: var(--accent);
+}
+.sheet-content {
+  height: calc(100% - 78px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px 28px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--separator) transparent;
+}
+.note-title-input {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: #fff;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 650;
+  letter-spacing: -0.65px;
+  padding: 6px 0 16px;
+  margin: 0;
+}
+.note-title-input::placeholder {
+  color: var(--muted);
+}
+.note-body-input {
+  display: block;
+  width: 100%;
+  height: calc(100% - 105px);
+  min-height: 260px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  resize: none;
+  padding: 0;
+  color: var(--primary);
+  font-size: 17px;
+  line-height: 26px;
+  letter-spacing: -0.2px;
+}
+.note-body-input::placeholder {
+  color: var(--muted);
+}
+.note-title-input:focus-visible,
+.note-body-input:focus-visible {
+  outline: 0;
+}
+.editor-footnote {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 24px;
+}
+.editor-sheet .sheet-content {
+  padding-top: 18px;
+}
+.sheet-intro {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--secondary);
+  margin: 0 0 24px;
+  letter-spacing: -0.1px;
+}
+.native-list {
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--surface-raised);
+  margin: 0 0 22px;
+}
+.native-list button,
+.native-list > label {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 13px 17px;
+  font-size: 16px;
+  line-height: 21px;
+  text-align: left;
+  position: relative;
+}
+.native-list button + button::before,
+.native-list > label + label::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: rgb(255 255 255 / 8%);
+}
+.native-list button:not(:disabled):hover {
+  background: rgb(255 255 255 / 6%);
+}
+.native-list button:disabled {
+  opacity: 0.35;
+}
+.native-list button > span:not(.list-icon) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.native-list button svg {
+  flex-shrink: 0;
+  color: var(--secondary);
+  stroke-width: 1.6;
+}
+.native-list .destructive,
+.native-list .destructive svg {
+  color: var(--red);
+}
+.native-list small {
+  display: block;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 17px;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.native-list button kbd {
+  font: 12px/16px inherit;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.settings-list select {
+  border: 0;
+  background: transparent;
+  color: var(--secondary);
+  text-align: right;
+  font-size: 15px;
+  max-width: 160px;
+  margin-left: auto;
+  outline-offset: 2px;
+  cursor: pointer;
+}
+.settings-list option {
+  background: var(--surface-raised);
+  color: #fff;
+}
+.slider-list {
+  padding: 0;
+}
+.slider-list > label {
+  display: block;
+  min-height: 102px;
+  padding: 18px;
+}
+.slider-list > label > span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 16px;
+}
+.slider-list output {
+  color: var(--secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.slider-list input {
+  width: 100%;
+  margin: 19px 0 2px;
+  accent-color: var(--accent);
+  min-height: 24px;
+}
+.native-footnote {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--secondary);
+  margin: 0 0 24px;
+  padding: 0 4px;
+}
+.native-primary {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  margin-top: 20px;
+}
+.native-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-raised);
+  color: var(--secondary);
+  padding: 12px 14px;
+  border-radius: 14px;
+  margin: 0 0 20px;
+}
+.native-search input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  font-size: 17px;
+}
+.native-search input::placeholder {
+  color: var(--secondary);
+}
+.native-search:focus-within {
+  outline: 1px solid var(--focus);
+  outline-offset: 3px;
+}
+.native-search button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: var(--control-border);
+  border-radius: 50%;
+  color: var(--secondary);
+}
+.search-list .list-icon {
+  display: grid;
+  place-items: center;
+}
+.search-list .add-connected,
+.search-list .add-connected svg {
+  color: var(--accent);
+}
+.list-empty {
+  padding: 24px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--secondary);
+}
+.native-tabs {
+  display: flex;
+  background: var(--surface-raised);
+  border-radius: 10px;
+  padding: 3px;
+  margin-bottom: 26px;
+}
+.native-tabs button {
+  flex: 1;
+  min-height: 32px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.native-tabs button[aria-pressed="true"] {
+  background: var(--muted);
+  color: #fff;
+  box-shadow: 0 1px 4px #0004;
+}
+.help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.help-list b {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+.help-list p {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--secondary);
+  margin: 5px 0 0;
+}
+.help-list + .native-footnote {
+  margin-top: 30px;
+}
+.shortcut-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  font-size: 14px;
+}
+.shortcut-list kbd {
+  font: 12px/17px inherit;
+  text-align: right;
+  color: var(--secondary);
+  max-width: 140px;
+}
+.rename-input {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  font-size: 17px;
+  color: #fff;
+}
+.json-editor {
+  width: 100%;
+  height: calc(100% - 90px);
+  min-height: 300px;
+  resize: none;
+  padding: 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--secondary);
+  font:
+    12px/20px ui-monospace,
+    monospace;
+}
+.file-extension {
+  color: var(--secondary);
+  text-align: right;
+}
+.import-error {
+  color: var(--red);
+  font-size: 14px;
+  line-height: 20px;
+}
+.canvas-empty {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--secondary);
+  pointer-events: none;
+  width: 80%;
+}
+.canvas-empty h2 {
+  margin: 22px 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  color: var(--secondary);
+  font-weight: 550;
+}
+.canvas-empty p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.empty-symbol {
+  position: relative;
+  width: 62px;
+  height: 46px;
+  margin: auto;
+  opacity: 0.5;
+}
+.empty-symbol span {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: var(--surface-raised);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  top: 0;
+  left: 0;
+}
+.empty-symbol span + span {
+  top: 22px;
+  left: 38px;
+}
+.empty-symbol i {
+  position: absolute;
+  width: 31px;
+  height: 1px;
+  left: 19px;
+  top: 24px;
+  background: var(--muted);
+  transform: rotate(32deg);
+}
+@keyframes sheet-present {
+  from {
+    transform: translateX(calc(100% + 24px));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes sheet-present-mobile {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes sheet-dismiss {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(100% + 24px));
+  }
+}
+@keyframes sheet-dismiss-mobile {
+  from {
+    transform: translateY(var(--sheet-drag-offset, 0px));
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@media (max-width: 700px) {
+  .notebook-header {
+    padding: calc(16px + env(safe-area-inset-top)) 18px 22px;
+  }
+  .notebook-identity h1 {
+    font-size: 23px;
+    line-height: 28px;
+    letter-spacing: -0.7px;
+  }
+  .notebook-identity > span {
+    font-size: 11px;
+  }
+  .notebook-sheet {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 85dvh;
+    max-height: calc(100dvh - 18px);
+    border-radius: 34px 34px 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+    box-shadow: 0 -20px 90px #0008;
+  }
+  .notebook-sheet::backdrop {
+    background: rgb(0 0 0 / 45%);
+    backdrop-filter: blur(3px);
+  }
+  .sheet-grabber {
+    display: grid;
+    place-items: center;
+    height: 24px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .sheet-grabber span {
+    height: 5px;
+    width: 36px;
+    background: var(--control-border);
+    border-radius: 4px;
+  }
+  .sheet-header {
+    height: 65px;
+    padding: 4px 17px 14px 24px;
+  }
+  .sheet-content {
+    height: calc(100% - 89px);
+    padding: 16px 24px calc(28px + env(safe-area-inset-bottom));
+  }
+  .history-controls {
+    left: 18px;
+    bottom: calc(23px + env(safe-area-inset-bottom));
+  }
+  .history-controls .glass-button__cell {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .history-controls .glass-button__icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .selection-actions {
+    bottom: calc(23px + env(safe-area-inset-bottom));
+    gap: 9px;
+  }
+  .selection-summary {
+    max-width: 180px;
+  }
+  .notebook-toast {
+    top: calc(12px + env(safe-area-inset-top));
+    font-size: 13px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+  }
+  .note-body-input {
+    min-height: 220px;
+  }
+}
+@media (pointer: coarse) {
+  .zoom-indicator {
+    display: none;
+  }
+  .notebook-menu kbd {
+    display: none;
+  }
+  .notebook-menu .context-menu__row {
+    min-height: 48px;
+  }
+  .notebook-menu .context-menu__label {
+    font-size: 17px;
+  }
+  .graph-connector {
+    right: -32px;
+  }
+}
+@media (prefers-contrast: more) {
+  .graph-node-face {
+    border-color: var(--secondary);
+  }
+  .graph-edge {
+    stroke: var(--secondary);
+  }
+  .native-footnote,
+  .editor-footnote,
+  .sheet-intro {
+    color: var(--secondary);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notebook-sheet {
+    animation: none;
+  }
+  .graph-node.held .graph-node-face {
+    transform: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .notebook-app:has(.selection-actions) .history-controls {
+    display: none;
+  }
+}
+
+.notebook-menu {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.notebook-page [data-ds-popover] .context-menu__row {
+  min-height: 44px;
+}
+.notebook-page [data-ds-popover] .context-menu__label {
+  font-size: 16px;
+  line-height: 22px !important;
+}
+.notebook-page [data-ds-popover] .context-menu .glass-surface__backdrop {
+  border-radius: 26px !important;
+}
+@media (pointer: coarse) {
+  .notebook-page [data-ds-popover] .context-menu__row {
+    min-height: 48px;
+  }
+}
+
+/* Keep native range semantics and replace the browser-specific paint. */
+.slider-list input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  background: transparent;
+  height: 44px;
+  min-height: 44px;
+  margin: 9px 0 0;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.slider-list input::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--range-progress),
+    var(--control-border) var(--range-progress)
+  );
+}
+.slider-list input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  margin-top: -9.5px;
+  box-shadow: 0 1px 5px #0006;
+}
+.slider-list input::-moz-range-track {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--control-border);
+}
+.slider-list input::-moz-range-progress {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.slider-list input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 1px 5px #0006;
+}
+
+.native-search {
+  position: relative;
+}
+.native-search input {
+  padding-right: 24px;
+}
+.native-search button {
+  position: absolute;
+  right: 3px;
+  top: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  background: transparent;
+}
+.native-search button::before {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  background: var(--control-border);
+  border-radius: 50%;
+  z-index: 0;
+}
+.native-search button svg {
+  position: relative;
+  z-index: 1;
+}
+.settings-list select {
+  font-size: 17px;
+}
+.graph-group:focus-visible,
+.graph-connection:focus-visible {
+  outline: none;
+}
+
+[data-transparency="reduce"] .notebook-menu .material-glass {
+  background: var(--surface);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .notebook-menu .material-glass {
+    background: var(--surface);
+  }
+}
+
+.graph-group-connect {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.graph-group-connect .graph-connector {
+  left: -22px;
+  top: -22px;
+  right: auto;
+  pointer-events: auto;
+}
+
+@media (pointer: coarse) {
+  .native-tabs button {
+    min-height: 44px;
+  }
+  .notebook-toast button {
+    position: relative;
+  }
+  .notebook-toast button::before {
+    content: "";
+    position: absolute;
+    inset: -13px -8px;
+  }
+}
+
+/* Revised control hierarchy and matte graph geometry. */
+.notebook-toolbar {
+  position: absolute;
+  bottom: calc(
+    18px + env(safe-area-inset-bottom) + var(--keyboard-offset, 0px)
+  );
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: end;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+.toolbar-document,
+.toolbar-graph,
+.toolbar-history {
+  position: relative;
+  width: max-content;
+}
+.toolbar-graph .selection-summary {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.notebook-app .glass-surface__backdrop:not(.material-transparent),
+.notebook-app .context-menu .glass-surface__backdrop,
+.notebook-page [data-ds-popover] .context-menu .glass-surface__backdrop {
+  border-radius: var(--radius-control) !important;
+}
+.notebook-app .glass-button__cell {
+  border-radius: var(--radius-cell) !important;
+}
+.notebook-menu .material-glass {
+  background-color: var(--glass-fill);
+  --glass-filter: blur(8px) saturate(150%);
+}
+.notebook-app .context-menu__row,
+.notebook-page [data-ds-popover] .context-menu__row {
+  height: 44px !important;
+  min-height: 44px !important;
+}
+.notebook-app .context-menu__label,
+.notebook-page [data-ds-popover] .context-menu__label {
+  font-size: 17px;
+}
+.graph-node-face {
+  border: 0;
+  border-radius: var(--radius-node);
+  min-height: 60px;
+}
+.graph-node-face:hover {
+  border: 0;
+}
+.graph-node.selected .graph-node-face {
+  box-shadow: 0 0 0 1.5px var(--graph-selected);
+}
+.graph-brackets {
+  stroke: var(--muted);
+  stroke-width: 1.25;
+}
+.drop-notice,
+.notebook-sheet,
+.rename-input,
+.json-editor,
+.recovery-notice {
+  border: 0;
+}
+.notebook-sheet {
+  border-radius: var(--radius-control);
+}
+.sheet-header {
+  border-bottom: 0;
+}
+.sheet-header .glass-surface__backdrop {
+  border-radius: var(--radius-control) !important;
+}
+.native-search,
+.rename-input,
+.json-editor {
+  border-radius: var(--radius-cell);
+}
+@media (max-width: 480px) {
+  .notebook-toolbar {
+    width: calc(100% - 24px);
+    max-width: 380px;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .toolbar-graph {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .toolbar-document {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+  .toolbar-history {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+  .notebook-sheet {
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+}
+@media (prefers-contrast: more) {
+}
+
+/* One horizontal strip at every viewport width. */
+.notebook-toolbar {
+  display: flex !important;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  max-width: calc(100% - 16px);
+  width: max-content;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  bottom: calc(
+    10px + env(safe-area-inset-bottom) + var(--keyboard-offset, 0px)
+  );
+}
+.notebook-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.toolbar-document,
+.toolbar-graph,
+.toolbar-history {
+  flex: 0 0 auto;
+  grid-area: auto;
+  justify-self: auto;
+}
+.notebook-toolbar .glass-surface {
+  touch-action: pan-x;
+}
+.notebook-toolbar .glass-button__cell {
+  touch-action: pan-x;
+}
+@media (max-width: 480px) {
+  .notebook-toolbar {
+    width: calc(100% - 16px);
+    max-width: none;
+    gap: 8px;
+  }
+}
+.graph-node.held .graph-node-face {
+  animation: connection-lift 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes connection-lift {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.075);
+  }
+  100% {
+    transform: scale(1.035);
+  }
+}
+.physics-disclosure {
+  margin-top: 24px;
+}
+.physics-disclosure summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+.physics-disclosure summary::after {
+  content: "›";
+  margin-left: auto;
+  transform: rotate(90deg);
+  color: var(--muted);
+}
+.physics-disclosure[open] summary::after {
+  transform: rotate(-90deg);
+}
+.view-options button {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.view-options input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+}
+
+.graph-canvas {
+  background: #000;
+}
+/* Keep long panels within the dialog so their final rows can scroll into view. */
+.notebook-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sheet-header,
+.sheet-grabber {
+  flex-shrink: 0;
+}
+.sheet-content {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* Use the same compact picker appearance in WebKit and Chromium. */
+.settings-list select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 18px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%239999a2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+  background-position: right center;
+}
+
+/* Shared SVG contours keep dots, spacing and animation in screen space. */
+.graph-contour {
+  stroke: rgb(255 255 255 / 12%);
+  stroke-width: var(--contour-width);
+  stroke-dasharray: var(--contour-dot) var(--contour-gap);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.graph-contour.active {
+  stroke: var(--graph-selected);
+}
+.graph-group-fill {
+  fill: none;
+}
+.graph-group-fill.root {
+  fill: var(--graph-group);
+}
+.graph-node-outline {
+  fill: none;
+  stroke: transparent;
+}
+.graph-node-contours {
+  pointer-events: none;
+}
+.graph-node.selected .graph-node-face {
+  box-shadow: none;
+}
+.graph-group.drop-target .graph-group-fill {
+  fill: none;
+  stroke: var(--graph-selected);
+}
+.graph-group.drop-target .graph-group-fill.root {
+  fill: color-mix(in srgb, var(--accent) 12%, var(--graph-group));
+}
+.graph-group.drop-exit .graph-group-fill {
+  stroke-dasharray: var(--contour-dot) var(--contour-gap);
+}
+
+.graph-edge {
+  stroke-width: 1.75;
+  stroke-linecap: butt;
+}
+.graph-brackets {
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notebook-sheet {
+  top: 24px;
+  bottom: 24px;
+  margin-block: auto;
+  max-height: calc(100dvh - 48px);
+  overflow: visible;
+  isolation: isolate;
+}
+.sheet-header {
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.sheet-content {
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+}
+.shortcut-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  stroke-width: 1.75;
+}
+.notebook-app kbd,
+.notebook-menu kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+@media (max-width: 700px) {
+  .notebook-sheet {
+    top: auto;
+    bottom: 0;
+    margin: 0;
+    max-height: calc(100dvh - 18px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-contour.active {
+    animation: none;
+  }
+}
+
+.modal-shader-background {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: -1;
+  pointer-events: none;
+}
+.notebook-sheet[data-progressive-blur="true"] > .modal-shader-background {
+  display: block;
+}
+.notebook-sheet[data-progressive-blur="true"]::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.notebook-sheet::backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgb(0 0 0 / 32%);
+}
+
+/* Keep arrow tips and the native stroke within the same clearance envelope. */
+.graph-connect-preview {
+  stroke-linecap: butt;
+}
+
+/* One equation defines all native surfaces, including inset hover pills. */
+[data-squircle]::before {
+  clip-path: var(--squircle-before);
+}
+[data-squircle]::after {
+  clip-path: var(--squircle-after);
+}
+.notebook-sheet[data-squircle] {
+  background: transparent;
+  box-shadow: none;
+}
+.sheet-surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  filter: drop-shadow(-16px 12px 32px rgb(0 0 0 / 65%))
+    drop-shadow(0 6px 12px rgb(0 0 0 / 40%));
+}
+.sheet-surface__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  clip-path: var(--squircle-path);
+}
+.notebook-sheet > .modal-shader-background {
+  z-index: -2;
+}
+.notebook-menu {
+  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 60%));
+}
+.rename-input::placeholder {
+  color: var(--muted);
+}
+
+/* Explicit geometry avoids WebKit marker caching and stroke-based marker sizing. */
+.graph-arrowhead {
+  fill: none;
+  stroke: var(--graph-edge);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.graph-connection.selected .graph-arrowhead {
+  stroke: var(--graph-selected);
+}
+.graph-preview-arrow {
+  stroke: var(--accent);
+}
+
+/* Shadow lives on the unmasked shell, outside the shaped material. */
+.notebook-app .glass-surface,
+.notebook-app .pressable {
+  overflow: visible;
+  filter: drop-shadow(0 10px 24px rgb(0 0 0 / 65%))
+    drop-shadow(0 3px 8px rgb(0 0 0 / 40%));
+}
+.notebook-menu {
+  overflow: visible;
+  clip-path: none !important;
+}
+.notebook-toolbar {
+  padding: 24px 10px;
+  bottom: calc(
+    -14px + env(safe-area-inset-bottom) + var(--keyboard-offset, 0px)
+  );
+}
+.graph-node.held .graph-node-face {
+  animation: none;
+  transform: none;
+}
+.graph-group {
+  transform-box: view-box;
+}
+@media (max-width: 700px) {
+  .notebook-sheet {
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+
+    /* Safe-area padding belongs inside the content, so the surface reaches the edge. */
+    padding-bottom: 0;
+  }
+  .sheet-content {
+    border-radius: 0;
+  }
+}
+
+/* The modal host and progressive backdrop stay fixed; only this panel moves. */
+.sheet-panel {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  border-radius: inherit;
+  isolation: isolate;
+}
+.notebook-sheet[open] > .sheet-panel {
+  animation: sheet-present 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.notebook-sheet[open] > .sheet-panel[data-closing] {
+  animation-name: sheet-dismiss;
+  animation-duration: 240ms;
+}
+.sheet-panel[data-dragging] {
+  animation: none !important;
+}
+.notebook-sheet > .modal-shader-background {
+  position: fixed;
+  inset: 0;
+}
+.sheet-header {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  clip-path: none !important;
+}
+@media (max-width: 700px) {
+  .notebook-sheet {
+    bottom: 0;
+  }
+  .notebook-sheet[open] > .sheet-panel {
+    animation-name: sheet-present-mobile;
+  }
+  .notebook-sheet[open] > .sheet-panel[data-closing] {
+    animation-name: sheet-dismiss-mobile;
+  }
+  .sheet-header {
+    height: 89px;
+    padding-top: 28px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .sheet-grabber {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  /* The panel extends behind the keyboard; its content can scroll above it. */
+  .sheet-content {
+    padding-bottom: calc(
+      28px + env(safe-area-inset-bottom) + var(--keyboard-offset, 0px)
+    );
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .notebook-app kbd,
+  .notebook-menu kbd {
+    display: none;
+  }
+  .shortcut-list,
+  .shortcut-hint {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notebook-sheet[open] > .sheet-panel {
+    animation: none;
+  }
+}

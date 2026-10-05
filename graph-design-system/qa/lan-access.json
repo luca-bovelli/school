@@ -1,0 +1,11 @@
+{
+  "Address": "http://192.168.178.43:4178/",
+  "LocalListeners": [
+    "192.168.178.43",
+    "127.0.0.1"
+  ],
+  "ExistingNodePublicTCPAllow": true,
+  "FirewallModified": false,
+  "NetworkProfileModified": false,
+  "PhysicalPhoneTested": false
+}

@@ -1,0 +1,82 @@
+/* Load tokens.css, then this adapter AFTER the original notebook CSS.
+   Only presentation changes. Node box dimensions and graph JS stay intact. */
+html, body { background: #000; color-scheme: dark; }
+#graph-notebook {
+  --paper: #000; --surface: var(--graph-node); --ink: var(--primary);
+  --quiet: var(--graph-label); --line: var(--graph-line); --hover: var(--graph-node-hover);
+  --press: #303034; --accent: var(--graph-selected); --wash: var(--graph-group);
+  --group-line: #39393f; --group-ink: var(--graph-label);
+  --shadow: #00000040; --selected: #263d55; --selected-ink: #f5f5f7;
+  color-scheme: dark; font-family: var(--font-sans); background: #000;
+}
+#graph-notebook .gn-grid { display: none; }
+#graph-notebook .gn-top { background: #000; border-bottom: 0; padding-inline: 20px; gap: 4px; height: 72px; }
+#graph-notebook .gn-brand { font-size: 12px; letter-spacing: .01em; font-weight: 600; }
+#graph-notebook .gn-top button {
+  height: 40px; min-width: 40px; padding-inline: 14px; border-radius: 20px;
+  color: var(--primary); font-size: 12px; font-weight: 600;
+  background: var(--glass-sheen), var(--glass-fill); border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px var(--glass-highlight);
+  backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter);
+}
+#graph-notebook .gn-top [data-action=undo], #graph-notebook .gn-top [data-action=redo] { font-size: 20px; width: 40px; padding: 4px; }
+#graph-notebook .gn-top button:not(:disabled):hover { background-color: var(--glass-pressed); }
+#graph-notebook .gn-stage { top: 72px; }
+#graph-notebook .gn-selection, #graph-notebook .gn-panel, #graph-notebook .gn-popup, #graph-notebook .gn-message, #graph-notebook .gn-drop-hint, #graph-notebook .gn-boot {
+  background: var(--glass-sheen), var(--menu-fill);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px var(--glass-highlight);
+  backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter);
+  color: var(--primary);
+}
+#graph-notebook .gn-selection { padding: 4px; border-radius: 24px; gap: 0; bottom: max(20px, env(safe-area-inset-bottom)); }
+#graph-notebook .gn-selection button { min-height: 40px; padding-inline: 12px; border-radius: 20px; font-size: 12px; }
+#graph-notebook .gn-selection [data-action=delete] { color: var(--red); }
+#graph-notebook .gn-count { color: var(--secondary); }
+#graph-notebook .gn-panel { top: 82px; right: 20px; width: 320px; border-radius: 24px; padding: 20px; max-height: calc(100% - 106px); }
+#graph-notebook .gn-panel.gn-editor { width: 384px; }
+#graph-notebook .gn-panel-head { margin-bottom: 20px; }
+#graph-notebook .gn-panel h2 { font-size: 14px; font-weight: 600; }
+#graph-notebook .gn-panel p { color: var(--secondary); line-height: 1.7; font-size: 12px; }
+#graph-notebook .gn-field { gap: 8px; margin-block: 20px; }
+#graph-notebook .gn-field>span { color: var(--secondary); }
+#graph-notebook .gn-field output { float: right; color: var(--primary); font-variant-numeric: tabular-nums; }
+#graph-notebook .gn-panel hr { border-color: var(--separator); }
+#graph-notebook .gn-popup { border-radius: 24px; padding: 20px; }
+#graph-notebook .gn-popup label { color: var(--secondary); margin-bottom: 12px; }
+#graph-notebook :is(.gn-panel,.gn-popup) button { border-radius: 20px; min-height: 40px; font-size: 12px; font-weight: 600; padding-inline: 14px; }
+#graph-notebook button.primary { color: var(--primary); background: #2c3e52; border: 1px solid #516d8b; }
+#graph-notebook [data-action=clear] { color: var(--red); background: #392124; border-color: #70434a; }
+#graph-notebook .gn-panel-head [data-action=close-panel] { width: 36px; padding: 4px; font-size: 20px; background: var(--hover-fill); border-radius: 50%; }
+#graph-notebook input, #graph-notebook select, #graph-notebook textarea { background: var(--surface-input); border: 1px solid var(--control-border); border-radius: 12px; font-size: 16px; padding: 10px 12px; color: var(--primary); }
+#graph-notebook input[type=range] { background: transparent; border: 0; accent-color: var(--graph-selected); min-height: 24px; }
+#graph-notebook .gn-membership select { background: transparent; border: 0; border-radius: 16px; font-size: 12px; padding: 6px; }
+#graph-notebook .gn-message, #graph-notebook .gn-boot { border-radius: 20px; top: 84px; font-size: 12px; }
+#graph-notebook .gn-hint { color: var(--muted); font-size: 11px; bottom: max(28px, env(safe-area-inset-bottom)); }
+#graph-notebook :is(button,input,textarea,select):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+#graph-notebook .gn-node { background: var(--graph-node); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#graph-notebook .gn-node:hover { background: var(--graph-node-hover); }
+#graph-notebook .gn-node.selected, #graph-notebook .gn-node[aria-pressed=true] { background: #22262c; box-shadow: 0 0 0 1px var(--graph-selected); }
+#graph-notebook .gn-group.root { fill: var(--graph-group); fill-opacity: .75; }
+#graph-notebook .gn-edge { stroke: var(--graph-edge); }
+#graph-notebook .gn-edge.selected { stroke: var(--graph-selected); }
+#graph-notebook .gn-group-label-text { font-family: var(--font-sans); }
+@media (max-width: 640px) {
+  #graph-notebook .gn-top { padding-inline: 12px; gap: 3px; }
+  #graph-notebook .gn-top button { padding-inline: 10px; }
+  #graph-notebook .gn-panel { right: 12px; }
+  #graph-notebook .gn-selection { max-width: calc(100% - 24px); }
+}
+@media (max-width: 380px) { #graph-notebook .gn-brand span { display: none; } }
+@media (pointer: coarse) {
+  #graph-notebook .gn-top button, #graph-notebook .gn-selection button { min-height: 44px; }
+  #graph-notebook .gn-membership select { font-size: 16px; min-height: 44px; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  #graph-notebook :is(.gn-panel,.gn-popup,.gn-selection,.gn-message,.gn-boot,.gn-drop-hint) { background: #1c1c1e; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #graph-notebook :is(.gn-panel,.gn-popup,.gn-selection,.gn-message,.gn-boot,.gn-drop-hint) { background: #1c1c1e; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-contrast: more) { #graph-notebook { --graph-line: #808089; --graph-edge: #b5b5bc; --group-line: #808089; } }
+

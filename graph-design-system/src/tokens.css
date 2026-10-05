@@ -1,0 +1,96 @@
+/* Values: Apple HIG Color specifications, retrieved 2026-10-04. See APPLE-COLORS.md. */
+/* Graph Notes — dark theme. Scope to html so body portals inherit it. */
+:root,
+[data-theme="graph-dark"] {
+  color-scheme: dark;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial,
+    sans-serif;
+  --radius-control: 20px;
+  --radius-cell: 16px;
+  --radius-node: 18px;
+  --control-cell: 44px;
+  --control-padding: 2px;
+  --canvas: #000000;
+  --surface: #1c1c1e;
+  --surface-raised: #2c2c2e;
+  --surface-input: #2c2c2e;
+  --primary: #ffffff;
+  --secondary: #8e8e93;
+  --muted: #636366;
+  --white: #ffffff;
+  --behind: #000000;
+  --accent: #0091ff;
+  --red: #ff4245;
+  --green: #30d158;
+  --purple: #db34f2;
+  --gold: #ffd600;
+  --separator: rgb(84 84 88 / 60%);
+  --control-border: #48484a;
+  --focus: #0091ff;
+  --glass-fill: rgb(76 76 76 / 42%);
+  --glass-pressed: rgb(76 76 76 / 48%);
+  --glass-border: rgb(255 255 255 / 12%);
+  --glass-highlight: rgb(255 255 255 / 23%);
+  --glass-sheen:
+    radial-gradient(ellipse at 15% 0%, rgb(255 255 255 / 11%), transparent 65%),
+    radial-gradient(
+      ellipse at 100% 100%,
+      rgb(255 255 255 / 4%),
+      transparent 65%
+    );
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / 38%);
+  --glass-filter: blur(8px) saturate(150%) brightness(1.08);
+  --menu-fill: rgb(28 28 30 / 94%);
+  --hover-fill: rgb(255 255 255 / 15%);
+  --active-fill: rgb(255 255 255 / 12%);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --duration-micro: 120ms;
+  --duration-menu: 140ms;
+  --duration-fade: 160ms;
+  --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Matte graph material; graph geometry stays outside the UI primitive library. */
+  --graph-node: #1c1c1e;
+  --graph-node-hover: #2c2c2e;
+  --graph-line: #3a3a3c;
+  --graph-edge: #636366;
+  --graph-group: rgb(28 28 30 / 50%);
+  --graph-label: #8e8e93;
+  --graph-selected: #0091ff;
+}
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="graph-dark"] {
+    --secondary: #aeaeb2;
+    --muted: #7c7c80;
+    --separator: #545456;
+    --accent: #5cb8ff;
+    --graph-selected: #5cb8ff;
+    --red: #ff6165;
+    --green: #4ad968;
+    --purple: #ea8dff;
+    --gold: #fedf43;
+    --graph-node: #242426;
+    --graph-edge: #7c7c80;
+    --surface: #242426;
+    --surface-raised: #363638;
+    --surface-input: #363638;
+    --graph-line: #444446;
+    --glass-border: #aeaeb2;
+    --glass-highlight: transparent;
+    --control-border: #545456;
+    --glass-fill: #242426;
+    --menu-fill: #242426;
+  }
+}

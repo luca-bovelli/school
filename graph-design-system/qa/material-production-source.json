@@ -1,0 +1,18 @@
+{
+  "shader": "smooth symmetric axes; analytic normals; two interfaces; elliptical frosting",
+  "preset": {
+    "n": 2,
+    "flatness": 0.8,
+    "zScale": 0.04,
+    "ior": 1.46,
+    "roughness": 0.01,
+    "gap": 0,
+    "lightingBrightness": 1,
+    "overlayColour": "#4C4C4C",
+    "overlayOpacity": 0.42
+  },
+  "verification": "../preview/qa/netlify-nesting/",
+  "hardwarePerformanceTested": false,
+  "build": "f26eda1d1bd941adc608ceec8f04e2270b80b8b56c37ee7caa1559788ed9e686",
+  "geometry": "Shared n=2 symmetric axes, adaptive matte contours, and analytic optical normals"
+}

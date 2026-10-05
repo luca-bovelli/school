@@ -118,7 +118,11 @@ export async function runBrowser(name) {
         document.querySelectorAll(".graph-node").length > 0,
     );
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(700);
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll(".notebook-toolbar [data-refracted=true]")
+          .length === 3,
+    );
     await shot(page, "revised-desktop");
     check(
       "Pure black canvas and no header",
@@ -230,6 +234,11 @@ export async function runBrowser(name) {
           getComputedStyle(s).borderRadius === getComputedStyle(m).borderRadius
         );
       }),
+    );
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".toolbar-graph [data-refracted=true]") &&
+        document.querySelector(".context-menu [data-refracted=true]"),
     );
     check(
       "Context and toolbar share the same active glass material",

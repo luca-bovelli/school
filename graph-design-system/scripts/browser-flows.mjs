@@ -500,7 +500,9 @@ export async function runBrowser(name) {
     await page.keyboard.press("Escape");
     await fixture(page);
     await page.getByRole("button", { name: "Alpha", exact: true }).click();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Edit selection", exact: true })
+      .click();
     await page
       .getByRole("textbox", { name: "Note content", exact: true })
       .fill("Changed note content");

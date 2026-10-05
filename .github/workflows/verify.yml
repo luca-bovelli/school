@@ -1,5 +1,5 @@
 name: Verify graph editor
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 concurrency:
   group: graph-verify-${{ github.ref }}
   cancel-in-progress: true

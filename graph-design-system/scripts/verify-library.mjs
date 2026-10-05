@@ -3,7 +3,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { installFrameCapture, captureFrame } from "./browserFrameCapture.mjs";
@@ -77,8 +77,12 @@ html = html.replace(
   "<style>" + geometry + tokens.replace(/@import[^;]+;/g, "") + material,
 );
 await fs.writeFile(path.join(out, "index.html"), html);
-const browser = await chromium.launch({
-  args: ["--enable-unsafe-swiftshader"],
+const engineName = process.argv[2] || "chromium";
+assert.ok(["chromium", "webkit"].includes(engineName));
+const browser = await { chromium, webkit }[engineName].launch({
+  ...(engineName === "chromium"
+    ? { args: ["--enable-unsafe-swiftshader"] }
+    : {}),
 });
 try {
   const page = await browser.newPage({
@@ -89,7 +93,9 @@ try {
   await installFrameCapture(page);
   await page.goto("http://127.0.0.1:4178/qa/library/index.html");
   await page.waitForFunction(() => window.instances);
-  await page.waitForTimeout(300);
+  await page.waitForFunction(
+    () => document.querySelectorAll("[data-refracted=true]").length >= 6,
+  );
   const result = await page.evaluate(() => {
     const ids = [...document.querySelectorAll("svg [id]")].map((el) => el.id);
     const apps = [...document.querySelectorAll(".notebook-app")];
@@ -125,6 +131,62 @@ try {
   await page.keyboard.press("Control+a");
   assert.deepEqual(await page.evaluate(() => window.instances[1].selected), []);
   console.log("PASS Hotkeys affect the active editor only");
+  const first = page.locator(".notebook-app").nth(0);
+  await first
+    .getByRole("button", { name: "Edit selection", exact: true })
+    .focus();
+  await page.evaluate(() => window.instances[0].select([]));
+  await page.waitForFunction(
+    () =>
+      document.activeElement ===
+      document.querySelector(".notebook-app .graph-canvas"),
+  );
+  await page.keyboard.press("Control+f");
+  await first.locator("dialog[open]").waitFor();
+  assert.equal(
+    await page.locator(".notebook-app").nth(1).locator("dialog[open]").count(),
+    0,
+  );
+  await page.evaluate(() => window.instances[0].show(null));
+  await first.locator("dialog").waitFor({ state: "detached" });
+  console.log(
+    "PASS Disabling a focused control restores that editor's canvas and hotkeys",
+  );
+  await page.evaluate(() => {
+    window.instances[0].select(['quoted"[]id']);
+    const host = document.createElement("button");
+    host.id = "host-control";
+    host.textContent = "Host page control";
+    document.body.append(host);
+  });
+  await first
+    .getByRole("button", { name: "Edit selection", exact: true })
+    .focus();
+  await page.locator("#host-control").focus();
+  await page.evaluate(() => window.instances[0].select([]));
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    "host-control",
+  );
+  await page.keyboard.press("Control+f");
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  await page.evaluate(() => window.instances[0].select(['quoted"[]id']));
+  await first
+    .getByRole("button", { name: "Edit selection", exact: true })
+    .focus();
+  await page.locator(".notebook-app").nth(1).locator(".graph-canvas").focus();
+  await page.evaluate(() => window.instances[0].select([]));
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.activeElement ===
+        document.querySelectorAll(".graph-canvas")[1],
+    ),
+    true,
+  );
+  console.log(
+    "PASS Focus recovery never takes focus from host controls or another editor",
+  );
   await page.evaluate(() => window.instances[0].show({ kind: "file" }));
   await page.waitForTimeout(450);
   assert.equal(
@@ -144,7 +206,14 @@ try {
   await page.evaluate(() => window.instances[0].show(null));
   await page.waitForTimeout(450);
   assert.deepEqual(errors, []);
-  await captureFrame(page, { path: path.join(out, "two-instances.png") });
+  await captureFrame(page, {
+    path: path.join(
+      out,
+      engineName === "chromium"
+        ? "two-instances.png"
+        : "two-instances-webkit.png",
+    ),
+  });
   await page.evaluate(() => window.unmountFirst());
   await page.waitForTimeout(200);
   assert.equal(await page.locator(".notebook-app").count(), 1);
@@ -154,7 +223,7 @@ try {
     "PASS Strict Mode and unmounting one editor leave the other material active",
   );
   await fs.writeFile(
-    path.join(out, "results.json"),
+    path.join(out, "results-" + engineName + ".json"),
     JSON.stringify(result, null, 2),
   );
 } finally {

@@ -1,3 +1,4 @@
+import { useFocusBoundary } from "../hooks/useFocusBoundary";
 import {
   ArrowLeftRight,
   CheckCheck,
@@ -66,6 +67,10 @@ export function NotebookApp({
   const [keyboardOffset, setKeyboardOffset] = useState(0);
   const request = c.request;
   const dismiss = useCallback(() => c.show(null), [c]);
+  const focusBoundary = useFocusBoundary(
+    appRef,
+    () => appRef.current?.querySelector<HTMLElement>(".graph-canvas") || null,
+  );
   useEffect(() => {
     const element = appRef.current!;
     const previousTransparency = element.dataset.transparency;
@@ -360,6 +365,7 @@ export function NotebookApp({
       <SheetPresenceContext.Provider value={setSheetVisible}>
         <div
           ref={appRef}
+          {...focusBoundary}
           className={"notebook-app" + (embedded ? " is-embedded" : "")}
           data-theme="graph-dark"
           data-graph-ui

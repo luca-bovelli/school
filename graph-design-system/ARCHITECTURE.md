@@ -25,7 +25,7 @@ Overlay requests have their own presentation state. The canvas subscription excl
 
 ## Reuse contract
 
-A `NotebookApp` owns its material root, SVG identifiers and keyboard focus. Embedded apps fill a sized host; persistent controllers need distinct storage keys. Disposal belongs to the host. Generic glass cannot read arbitrary DOM pixels: callers supply a scene adapter in CSS-pixel coordinates relative to the provider root. Shader failure/reduced transparency leaves usable native content.
+A `NotebookApp` owns its material root, SVG identifiers and keyboard focus. A reusable focus boundary restores canvas focus when the active control is removed or disabled, and never recovers focus from another editor or a host-page control. Embedded apps fill a sized host; persistent controllers need distinct storage keys. Disposal belongs to the host. Generic glass cannot read arbitrary DOM pixels: callers supply a scene adapter in CSS-pixel coordinates relative to the provider root. Shader failure/reduced transparency leaves usable native content.
 
 The package builds four ESM entry points, declarations and CSS; no entry point mounts the app. Tiptap is optional unless its extensions are imported. The standalone bootstrap alone owns page-level canvas styling and development diagnostics.
 

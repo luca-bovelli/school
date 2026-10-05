@@ -94,7 +94,8 @@ let deploy = await api("sites/" + site.id + "/deploys", {
   body: JSON.stringify({
     files: digests,
     draft: false,
-    title: "Tiptap graph document, modular UI and coordinated modal effects",
+    title:
+      "Shared native rendering, true progressive blur and performance improvements",
   }),
 });
 for (const [name, bytes] of contents) {

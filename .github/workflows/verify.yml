@@ -16,6 +16,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: graph-design-system/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-qa.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run format:check
@@ -23,6 +27,8 @@ jobs:
       - run: npm run build:library
       - run: node scripts/serve.mjs > /tmp/graph-preview.log 2>&1 &
       - run: npm run verify
+      - run: npm run build:netlify
+      - run: npm run verify:production
       - uses: actions/upload-artifact@v4
         if: always()
         with:

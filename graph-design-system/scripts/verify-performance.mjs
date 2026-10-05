@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { chromium } from "playwright";
@@ -27,13 +28,27 @@ try {
       {},
       { timeout: 90000 },
     );
-    const report = JSON.parse(await page.locator("#report").textContent());
+    const output = await page.locator("#report").textContent();
+    assert.ok(!output.startsWith("Benchmark failed:"), output);
+    const report = JSON.parse(output);
     assert.equal(report.fixture.objects, fixture.count);
     assert.equal(report.fixture.glass, fixture.glass);
     assert.equal(report.fixture.modal, fixture.modal);
     assert.ok(report.metrics["physics.step"].count > 0);
     assert.ok(report.metrics["canvas.dom"].count > 0);
-    if (fixture.glass) assert.ok(report.metrics["glass.frame.cpu"].count > 0);
+    if (fixture.glass) {
+      assert.ok(report.metrics["glass.frame.cpu"].count > 0);
+      assert.ok(
+        report.metrics["glass.atlasTransfer.cpu"].count > 0,
+        "Glass must render rather than time a fallback",
+      );
+      assert.ok(
+        !report.metrics["glass.sourcePending"],
+        "Warmup must finish all required label captures",
+      );
+    }
+    if (fixture.modal)
+      assert.ok(report.metrics["glass.progressiveKernel.cpu"].count > 0);
     reports.push(report);
     console.log(
       "PASS Performance harness " +
@@ -55,6 +70,14 @@ try {
     ),
     JSON.stringify(
       {
+        build: crypto
+          .createHash("sha256")
+          .update(
+            await fs.readFile(
+              new URL("../preview/index.html", import.meta.url),
+            ),
+          )
+          .digest("hex"),
         environment:
           "Headless Chromium, software SwiftShader; harness smoke test, not hardware baseline",
         reports,

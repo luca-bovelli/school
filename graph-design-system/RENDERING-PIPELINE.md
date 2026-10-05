@@ -1,51 +1,68 @@
-# Rendering pipeline — CSS glass material
+# Rendering pipeline
 
-The editor now uses the approved glass-lab material. The single optical preset is in `src/materials/glass/preset.ts`; CSS supplies each object’s rendered width, height, uniform radius and lighting brightness. See [the material API and math](src/materials/glass/README.md) for usage and the source layout.
+The HTML/SVG graph remains the visible, interactive and accessible renderer. The glass and modal shaders sample an app-owned texture derived from that same presentation. There is no separate text layout engine and opening a sheet never switches the visible graph renderer.
 
-## Glass pipeline
+## One layout, two presentation targets
 
-1. **Live scene.** Paint graph geometry and text into one app-owned screen-space texture. Nodes and groups remain matte. A scene version caches unchanged content. Browsers cannot give WebGL arbitrary DOM backdrop pixels; the graph provides its own scene.
-2. **Linear-light source.** Convert the scene from sRGB once per changed scene into a power-of-two linear-light texture with mipmaps. There is no fixed Gaussian glass preblur.
-3. **Analytic geometry.** Resolve CSS dimensions and radius, then evaluate the same smooth symmetric axis equation in x, y and z. Shape n is 2 and cap flatness is 0.8. Cap height equals the CSS radius, making centre thickness twice that radius. Analytic derivatives produce surface normals. Opposing smooth hinges remove the centre crease and reduce exactly to a quadratic when an axis half-extent equals the radius.
-4. **Two-interface refraction.** Trace the centre viewing ray into index-1.46 glass and out through the curved rear interface. Eighteen bisection steps locate the rear crossing. The gap to the background is zero CSS pixels. Exact dielectric Fresnel terms at both interfaces attenuate transmission.
-5. **Ray-based frosting.** Independent Gaussian micro-slope distributions at both interfaces have standard deviation 0.01. Analytic Snell ray differentials propagate their covariance to the backdrop. A symmetric 24-tap elliptical footprint filters the linear-light background; mipmap prefilter variance is accounted for. This local approximation changes the refracted sampling footprint rather than blurring the finished glass.
-6. **Coating and sharp rim.** Apply the measurement-derived dark coating, #4C4C4C at 42%, in display-space alpha. Decode it back to linear light before adding the lighting. This is a UI coating, separate from optical absorption. Scale only the lighting geometry along z by 0.04, using inverse-transpose normal transformation. Add `0.14 × brightness × abs(Ny) × (1 - abs(Nx))` after transmission. The rim is intentionally stylized, fixed to the shape, and never frosted. Brightness is the inherited CSS property `--glass-lighting-brightness`, initially 1.
-7. **Native composition.** Encode the output for display, render surfaces in one shared WebGL atlas and copy each region to its DOM canvas. The opaque interior replaces the backdrop once; alpha is limited to analytic edge coverage. DOM text, icons, focus and hover feedback remain sharp. Active material disables CSS backdrop blur and painted pseudo-element highlights.
+- `GraphPresentation.ts` measures fractional native border-box dimensions after React commits document changes. Measurements are independent of camera transforms and overlay animation. It presents the live SVG paths, camera, anchors and object press transforms.
+- `GraphLabels.ts` captures node text with its native HTML layout and group/connection text with its native SVG layout. Curved group labels retain their actual textPath, font and offset. It never estimates glyph widths, baselines or line breaks.
+- `NativeTextCache` stores browser-rasterized label tiles by content, style and shape. Translation and camera movement reuse the tiles. Curved labels share the last completed curve layout with the visible SVG while a changed shape is being captured, so both targets agree. Captures are coalesced and bounded; removed labels and unmounted editors release their tiles.
+- `CanvasPrimitives` translates the actual SVG path data and computed paint into Canvas2D primitives. It shares arrowheads, brackets, contours, screen-space strokes and dotted-selection phases with SVG. `paintGraphBackdrop.ts` supplies their stacking order and transforms.
+- One screen-space texture feeds all glass controls and the modal. The unaffected graph stays native underneath the transparent modal output. The shader does not move, resize, wrap or replace native labels.
 
-One `.glass-material` class or `data-material="glass"` attribute opts a native element in. The provider detects additions and removals, including portals; geometry and brightness changes update the existing registration. Existing controls share this material. The shader owns the silhouette, so material canvases do not inherit a rounded-rectangle clip.
+The public root exports `CanvasPrimitives`, `NativeTextCache`, `rasterizeText` and `layoutBox`. Another app can provide a small scene adapter and reuse the material; it does not have to write a second typography implementation. This is an explicit primitive/label adapter, rather than an automatic capture of arbitrary third-party HTML. Custom webfonts must be embedded in standalone label SVGs by that adapter. Style changes outside the adapter's cache keys must explicitly invalidate its caches.
 
-## Progressive modal blur
+Text tiles use up to 3 device pixels per CSS pixel; final material output retains the existing 1.5 cap. Minor rasterization/antialiasing differences are expected. Text positioning, wrapping and curved layout are shared.
 
-A modal registers one viewport-sized shader canvas in the native dialog's top layer, behind its sharp content. Its input includes the graph and rendered toolbar surfaces and icons. The panel is excluded by a rounded distance field. The canvas is fixed at the viewport origin, outside `.sheet-panel`. Only that inner panel translates during entry, exit or header dragging; the shader mask follows its measured bounds, while backdrop pixels never inherit its transform.
+## Glass
 
-The underlay is filtered into an **isotropic Gaussian pyramid**. Three successive levels have nominal standard deviations of 3, 6 and 12 CSS pixels, at resolutions of 1, 0.5 and 0.25 pixels per CSS pixel. Each level applies a normalized 17-tap convolution along each axis. Taps stay one source texel apart. Incremental variance is the difference between the squared standard deviations of adjacent levels. Both axes are filtered before downsampling.
+The optical preset remains in `src/materials/glass/preset.ts`. Add `class="glass-material"` or `data-material="glass"` within a scoped provider. Native width, height and uniform radius define the shape; `--glass-lighting-brightness` adjusts the rim. [Material API and math](src/materials/glass/README.md) documents reuse.
 
-One final fragment shader evaluates a smooth proximity field, toward the right-side panel on desktop and toward the bottom sheet on phones. That field chooses a sigma from 0 to 12 CSS pixels. Desktop blur starts at most 240px left of the panel; phone blur starts at most 160px above the sheet. Areas farther away use the original sharp texture. It interpolates neighboring filtered textures in linear light using Gaussian variance. This approximates the intermediate Gaussian kernel without sparse, stretched tap grids. These are GPU-convolved textures sampled by one compositor, with no stacked CSS blur layers or blurred DOM copies.
+1. Paint the shared native primitives and label tiles, and upload only a changed scene.
+2. Decode to linear light and generate the material mip pyramid.
+3. Evaluate the approved analytic squircle solid: n=2, cap flatness=.8 and cap height equal to radius. Analytic derivatives provide the normals.
+4. Trace refraction through both interfaces at IOR=1.46, including Fresnel transmission and the rear intersection.
+5. Propagate micro-slope covariance, roughness=.01, through the ray differentials. A 24-tap elliptical footprint frosts the refracted transmission.
+6. Apply the #4C4C4C/42% coating and the separate sharp rim: `0.14 × brightness × abs(Ny) × (1 − abs(Nx))`, using lighting-only z scale=.04.
+7. Draw all controls into one shared GPU atlas. Transfer that atlas to Canvas2D once, then copy its regions into the native control canvases. Text, icons, focus and hover pills remain native and sharp.
 
-The pyramid has a separate cache. Movement of the panel does not rerun convolution of an unchanged underlay. Decorative dot motion beneath an open panel does not invalidate it; changes to the live graph layout do. The panel's native backdrop has no CSS blur. With unavailable WebGL or Reduce transparency, a simple dark scrim is used.
+No frosting blur is applied to the rim or foreground DOM text. The optical approximation still omits internal reflection bounces. The approved material quality and tap count have not been reduced for performance.
 
-## Verification and limits
+## True progressive modal blur
 
-The focused material checks and desktop/phone screenshots are in `preview/qa/glass-material/`. Their manifests record the exact notebook build hash. The editor browser suite also verifies that a real graph node moving behind a control changes its sampled glass pixel, and checks transparency fallback and native interactions.
+`modalShaders.ts` computes a Gaussian whose standard deviation changes at each output pixel:
+`sigma(position) = 12 CSS px × proximity(position) × panelProgress`.
+Proximity is a smooth field along x for desktop or y for mobile. Desktop starts at most 240px left of the final panel; mobile starts at most 160px above its final sheet. Entry, exit and header dragging animate the radius and dimming through the panel's measured progress.
 
-The earlier `preview/qa/visual-audit/` catalogue documents the preceding shader; its older build hash must not be treated as evidence for this material. Current reproduction: build the package, run the preview, then run `npm run verify:glass` and the editor browser verification.
+For an axis-dependent field, this Gaussian is exactly separable **when the varying axis is filtered first**. The second pass's neighbors then all have the same sigma as its output pixel. Desktop filters horizontally then vertically; mobile reverses that order. Each kernel uses normalized source-texel taps over ±3 sigma. This is a variable convolution, not interpolation between fixed blurry images or an opacity fade over a duplicate background.
 
-This renderer retains the approved locally planar ray-differential approximation and omits internal reflection bounces. Output is capped at 1.5 device pixels per CSS pixel and aligned with presentation frames when a surface moves; stationary surfaces retain their 30fps scene budget. Unchanged scenes and surfaces are reused. These are rendering choices, not hardware performance measurements. Physical-device performance and actual iOS Safari gesture verification remain separate follow-up work.
+The renderer feature-tests renderable, linearly filterable half-float textures. Where supported, it decodes the source once into a pixel-aligned linear-light buffer and combines adjacent Gaussian taps using hardware bilinear interpolation. Their weights and support remain unchanged. Otherwise it uses the dense kernel with display-space intermediate storage and linear-light sampling. Both paths have a numeric reference check.
 
-## Shared matte geometry and selection
+The blur buffers cover only the active region plus its convolution support. The final output is transparent where sigma is zero and inside the native panel. Its small alpha ramp antialiases only the zero-radius boundary. The canvas is fixed in the dialog top layer; the sheet panel alone translates. No toolbar, viewport, camera or label layout is modified by blur. The toolbar independently slides off screen with the panel transition.
 
-The native rounded boxes in the editor use the same n=2 normalized axis equation as glass. `src/shapes/squircle.ts` traces the contour with adaptive geometric subdivision (0.025-unit chord error), then shares it between CSS clipping, graph node geometry and SVG/canvas rendering. CSS dimensions and radius still control component shape. `binding.ts` observes inserted and resized controls, cards and panels. The modal clips only its native surface, leaving its progressive backdrop at viewport size; its two drop shadows live outside the silhouette.
+WebGL loss or Reduce transparency uses the existing dark scrim/CSS material fallback. Before the first complete capture, the native CSS fallback remains readable. Later text captures retain the last complete GPU texture and swap atomically when ready, so editing never flashes a fallback. Texture caches use the uploaded scene revision, not the pending revision; `data-glass-source-pending` identifies the warmup state for diagnostics. Restoration rebuilds all GPU resources on the recovered context.
 
-Nodes and groups use `DottedContour.tsx` for one dotted SVG treatment and one matching canvas painter. Dot length, spacing, width and animation come from a single configuration. Both are drawn inside SVG world transforms with non-scaling strokes; node contours no longer inherit an HTML/CSS scaling transform. Nested groups have no fill.
+## Shared geometry and interaction
 
-Connection trimming measures Euclidean distance from those actual node contours or bracket paths, leaving **4 graph units** at either end. Arrowheads use an **8-unit length and 4-unit half-width**, independent of connection stroke width, so they shrink with the graph when zooming out. The dot grid is world-aligned with screen-sized dots and doubles its world interval at small zooms to avoid an excessively dense background.
+Native control and matte graph silhouettes use the same analytic squircle contour. Group visual padding, nested radii and membership geometry remain separate. One `DottedContour` defines node, group and marquee selection; SVG primitives carry that same fitted repeat and animated phase into the texture. Nested groups have no fill.
 
-Modal opening translates only the panel; its opacity stays constant. Blur sigma and dimming scale continuously with panel progress, around a fixed final-position field. The host containing the viewport backdrop is never translated. Focus is applied after the dialog opens with `preventScroll: true`, and editor inputs do not focus prematurely during mounting.
+Connections keep 4 graph units of clearance. Arrowhead geometry follows zoom, while its 1.4px stroke stays in screen space. Brackets, previews and selected outlines use their actual native SVG paths.
 
-`arrowhead.ts` defines one explicit arrowhead path for SVG and canvas. It does not use SVG markers; this avoids the WebKit marker disappearance observed after zoom changes. Its stroke is 1.4 screen pixels in both SVG and canvas. The 8-unit geometry still follows graph zoom; a zoom-adjusted half-stroke inset keeps the rounded tip inside the connection clearance envelope.
+Opening/closing a sheet does not stop physics. Native app bounds stay stable through keyboard/viewport changes; mobile sheets retain square bottom corners. The strong sheet shadow remains; control shadows are softer.
 
-Moving control bounds are measured every frame before the unchanged-signature check. The shader receives the current screen rectangle during toolbar scrolling, whole-control press scaling, context-menu entrance and sheet translation. The modal canvas stays fixed; only its exclusion mask follows the separate animated panel. Geometry measurements include ancestor scale, and the native mask respects each CSS corner independently, including square mobile-sheet bottom corners.
+## Verification
 
-Closed dotted contours fit the screen-space perimeter to an integral number of repeats. A shared presentation clock advances the SVG and texture-painter phase continuously, without a CSS dash-animation seam or a second independent pattern. Native node labels are measured with DOM Ranges once per text/layout/style change; the backdrop painter uses those line positions rather than performing its own wrapping.
+Run the preview, then:
 
-Context-loss listeners are installed before shader compilation. A loss during the initial link can therefore recover, reusing the original canvas/context and rebuilding GPU resources before clearing the fallback. Control press and pill transitions use native CSS; glass bounds include their live ancestor scale.
+```sh
+npm run build
+npm run build:library
+npm run verify
+npm run verify:performance
+```
+
+The main suite includes shared-rendering tests and the 10,000-case analytic contact comparison. `verify:rendering` can run the rendering checks alone.
+
+`preview/qa/shared-rendering/` contains desktop/phone screenshots, native-versus-texture comparisons, wrapped labels and four paused modal phases in Chromium/WebKit. Test-only magenta text isolates glyphs for measuring their visible bounds; it is not the application palette. Native label and canvas geometry must remain unchanged through every modal phase. A separate impulse fixture compares both blur storage paths against a directly calculated Gaussian, within 4 display channel values. Label ink bounds allow 1.5 CSS pixels for rasterization, with native layout required to remain exactly stable.
+
+Automated WebKit phone viewports are not physical iPhone Safari testing. Software SwiftShader profiles also cannot establish mobile GPU frame-rate budgets. See [performance results](PERFORMANCE-RESULTS.md) for the measured optimization pass and remaining device work.

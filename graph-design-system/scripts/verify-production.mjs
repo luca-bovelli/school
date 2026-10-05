@@ -1,171 +1,188 @@
 import assert from "node:assert/strict";
-import http from "node:http";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
 import { chromium, webkit } from "playwright";
 import { installFrameCapture, captureFrame } from "./browserFrameCapture.mjs";
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
-  dist = path.join(root, "dist");
-const remote = process.argv[2],
-  url = remote || "http://127.0.0.1:4180/";
-let server;
-if (!remote) {
+const root = path.resolve(import.meta.dirname, ".."),
+  dist = path.join(root, "dist"),
+  out = path.join(root, "preview/qa/production");
+await fs.mkdir(out, { recursive: true });
+const local = process.argv[2] === "local";
+let server, url;
+if (local) {
   server = http.createServer(async (req, res) => {
     try {
-      const pathname = new URL(req.url, url).pathname;
+      const pathname = new URL(req.url, "http://localhost").pathname;
       const file = path.resolve(
         dist,
-        "." + (pathname === "/" ? "/index.html" : pathname),
+        "." + decodeURIComponent(pathname === "/" ? "/index.html" : pathname),
       );
       if (!file.startsWith(dist + path.sep)) {
         res.writeHead(403).end();
         return;
       }
-      const bytes = await fs.readFile(file);
+      const type = path.extname(file);
       res.setHeader(
         "Content-Type",
-        file.endsWith(".js")
+        type === ".js"
           ? "application/javascript"
-          : file.endsWith(".css")
+          : type === ".css"
             ? "text/css"
             : "text/html",
       );
-      res.end(bytes);
+      res.end(await fs.readFile(file));
     } catch {
       res.writeHead(404).end();
     }
   });
-  await new Promise((resolve) => server.listen(4180, "127.0.0.1", resolve));
-}
-const html = await (await fetch(url)).text();
-const assets = [
-  ...html.matchAll(/(?:src|href)="(\/assets\/app-[a-f0-9]{16}\.(?:js|css))"/g),
-].map((m) => m[1]);
-assert.equal(assets.length, 2);
-for (const asset of assets) {
-  const response = await fetch(new URL(asset, url));
-  assert.ok(response.ok);
-  const actual = Buffer.from(await response.arrayBuffer()),
-    expected = await fs.readFile(path.join(dist, asset));
-  assert.equal(
-    crypto.createHash("sha256").update(actual).digest("hex"),
-    crypto.createHash("sha256").update(expected).digest("hex"),
-  );
-  if (remote) assert.match(response.headers.get("cache-control"), /immutable/);
-}
-console.log(
-  "PASS Production assets match the tested build" +
-    (remote ? " and use immutable caching" : ""),
-);
-const out = path.join(root, "preview/qa/production");
-await fs.mkdir(out, { recursive: true });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  url = "http://127.0.0.1:" + server.address().port;
+} else
+  url =
+    process.argv[2] ||
+    JSON.parse(
+      await fs.readFile(path.join(root, "qa/netlify-deployment.json"), "utf8"),
+    ).url;
 const records = [];
 try {
   for (const [name, engine] of [
     ["chromium", chromium],
     ["webkit", webkit],
   ]) {
-    const browser = await engine.launch({
-      ...(name === "chromium" ? { args: ["--enable-unsafe-swiftshader"] } : {}),
-    });
+    const browser = await engine.launch(
+      name === "chromium" ? { args: ["--enable-unsafe-swiftshader"] } : {},
+    );
     try {
-      const page = await browser.newPage({
-          viewport: { width: 1100, height: 780 },
-        }),
-        errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      // Software WebGL can delay native input/readback; this is a correctness check.
-      page.setDefaultTimeout(90000);
-      await installFrameCapture(page);
-      await page.goto(url);
-      await page
-        .getByRole("button", { name: "New note", exact: true })
-        .waitFor();
-      assert.equal(await page.evaluate(() => window.notebookDebug), undefined);
-      await page.getByRole("button", { name: "New note", exact: true }).click();
-      await page
-        .getByRole("textbox", { name: "Note title", exact: true })
-        .fill("Deployment check");
-      await page
-        .getByRole("textbox", { name: "Note content", exact: true })
-        .fill("A production JSON round trip.");
-      await page.getByRole("button", { name: "Done", exact: true }).click();
-      await page.waitForSelector(".ds-sheet", { state: "detached" });
-      await page
-        .getByRole("button", { name: "Deployment check", exact: true })
-        .waitFor();
-      await page.getByRole("button", { name: "Undo", exact: true }).click();
-      await page
-        .getByRole("button", { name: "Deployment check", exact: true })
-        .waitFor({ state: "detached" });
-      await page.getByRole("button", { name: "Redo", exact: true }).click();
-      await page
-        .getByRole("button", { name: "Deployment check", exact: true })
-        .waitFor();
-      await page.getByRole("button", { name: "File", exact: true }).click();
-      const [download] = await Promise.all([
-        page.waitForEvent("download"),
-        page.getByRole("button", { name: /^Export graph/ }).click(),
-      ]);
-      const doc = JSON.parse(await fs.readFile(await download.path(), "utf8"));
-      assert.equal(doc.type, "doc");
-      assert.ok(doc.content.some((n) => n.type === "graph"));
-      assert.ok(JSON.stringify(doc).includes("Deployment check"));
-      await page.getByRole("button", { name: "Close", exact: true }).click();
-      await page.waitForSelector(".ds-sheet", { state: "detached" });
-      await page.reload();
-      await page
-        .getByRole("button", { name: "Deployment check", exact: true })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Preferences", exact: true })
-        .click();
-      await page.waitForSelector(".ds-sheet[data-progressive-blur=true]");
-      await page.waitForFunction(() =>
-        document
-          .querySelector(".sheet-panel")
-          .getAnimations()
-          .every((animation) => animation.playState === "finished"),
-      );
-      // Present a shader frame after the CSS animation has reached its final geometry.
-      await page.evaluate(
-        () =>
-          new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          ),
-      );
-      assert.equal(
-        await page.evaluate(() => document.activeElement.tagName),
-        "DIALOG",
-      );
-      assert.deepEqual(errors, []);
-      await captureFrame(page, {
-        path: path.join(out, (remote ? "public-" : "local-") + name + ".png"),
-      });
-      records.push({
-        engine: name,
-        url,
-        saveReload: true,
-        undoRedo: true,
-        tiptapExport: true,
-        neutralClose: true,
-        fullMaterial: true,
-        errors,
-      });
-      console.log(
-        "PASS " +
+      for (const mobile of [false, true]) {
+        const prefix =
+          (local ? "local-" : "live-") +
           name +
-          " production create/undo/redo/export/reload and neutral preferences",
-      );
+          "-" +
+          (mobile ? "phone" : "desktop");
+        const page = await browser.newPage({
+          viewport: mobile
+            ? { width: 393, height: 852 }
+            : { width: 1100, height: 780 },
+          deviceScaleFactor: mobile ? 3 : 1,
+          isMobile: mobile,
+          hasTouch: mobile,
+        });
+        page.setDefaultTimeout(90000);
+        const errors = [];
+        page.on("pageerror", (e) => errors.push(e.message));
+        page.on("response", (r) => {
+          if (r.status() >= 400)
+            errors.push("HTTP " + r.status() + " " + r.url());
+        });
+        await installFrameCapture(page);
+        const response = await page.goto(url + "/?revision=shared-rendering");
+        assert.equal(response.status(), 200);
+        await page.waitForFunction(
+          () =>
+            document.querySelectorAll(".notebook-toolbar [data-refracted=true]")
+              .length === 3,
+        );
+        assert.equal(
+          await page.evaluate(() => typeof window.notebookDebug),
+          "undefined",
+          "Production must omit the debug controller",
+        );
+        const assets = await page
+          .locator("script[src],link[rel=stylesheet]")
+          .evaluateAll((els) =>
+            els
+              .map(
+                (e) =>
+                  new URL(
+                    e.getAttribute("src") || e.getAttribute("href"),
+                    location.href,
+                  ).pathname,
+              )
+              .filter((p) => p.startsWith("/assets/")),
+          );
+        for (const asset of assets) {
+          const response = await page.request.get(url + asset);
+          assert.equal(response.status(), 200);
+          const expected = await fs.readFile(path.join(dist, asset.slice(1)));
+          assert.equal(
+            crypto
+              .createHash("sha256")
+              .update(await response.body())
+              .digest("hex"),
+            crypto.createHash("sha256").update(expected).digest("hex"),
+            "Published asset must match the tested production build",
+          );
+          if (!local)
+            assert.match(response.headers()["cache-control"], /immutable/);
+        }
+        await captureFrame(page, {
+          path: path.join(out, prefix + "-canvas.png"),
+        });
+        const dimensions = () =>
+          page
+            .locator(".graph-node-face")
+            .evaluateAll((els) =>
+              els.map((e) => [
+                getComputedStyle(e).width,
+                getComputedStyle(e).height,
+                e.textContent,
+              ]),
+            );
+        const before = await dimensions();
+        await page.getByRole("button", { name: "File", exact: true }).click();
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-progressive-blur=true]") &&
+            getComputedStyle(document.querySelector(".notebook-toolbar"))
+              .visibility === "hidden",
+        );
+        assert.deepEqual(await dimensions(), before);
+        if (mobile)
+          assert.ok(
+            await page
+              .locator(".sheet-panel")
+              .evaluate(
+                (e) =>
+                  Math.abs(e.getBoundingClientRect().bottom - innerHeight) < 1,
+              ),
+          );
+        await captureFrame(page, {
+          path: path.join(out, prefix + "-modal.png"),
+        });
+        await page.getByRole("button", { name: "Close", exact: true }).click();
+        await page.waitForSelector(".ds-sheet", { state: "detached" });
+        await page.waitForFunction(
+          () =>
+            getComputedStyle(document.querySelector(".notebook-toolbar"))
+              .visibility === "visible" &&
+            document.querySelectorAll(".notebook-toolbar [data-refracted=true]")
+              .length === 3,
+        );
+        if (!mobile) {
+          await page.mouse.click(80, 100, { button: "right" });
+          await page.getByRole("menuitem", { name: /New note here/ }).waitFor();
+          await captureFrame(page, {
+            path: path.join(out, prefix + "-context.png"),
+          });
+        }
+        assert.deepEqual(errors, []);
+        records.push({ prefix, url, assets, errors });
+        console.log(
+          "PASS " +
+            prefix +
+            " production assets, real glass/blur, stable text, toolbar restoration and native controls",
+        );
+        await page.close();
+      }
     } finally {
       await browser.close();
     }
   }
   await fs.writeFile(
-    path.join(out, (remote ? "public" : "local") + ".json"),
-    JSON.stringify({ url, assets, records }, null, 2),
+    path.join(out, (local ? "local" : "live") + ".json"),
+    JSON.stringify({ records, physicalIOS: false }, null, 2),
   );
 } finally {
   if (server) await new Promise((resolve) => server.close(resolve));

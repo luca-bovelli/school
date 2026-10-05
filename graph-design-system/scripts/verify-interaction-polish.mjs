@@ -95,7 +95,6 @@ async function open(options = {}) {
       if (!value) for (const callback of queued.splice(0)) raf(callback);
     };
     window.__glassRects = [];
-    window.__paintedText = [];
     window.__paintedStrokes = [];
     const get = WebGLRenderingContext.prototype.getUniformLocation,
       uniform = WebGLRenderingContext.prototype.uniform4f;
@@ -114,15 +113,9 @@ async function open(options = {}) {
       }
       return uniform.call(this, location, ...v);
     };
-    const fill = CanvasRenderingContext2D.prototype.fillText,
-      stroke = CanvasRenderingContext2D.prototype.stroke;
-    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-      window.__paintedText.push(String(text));
-      if (window.__paintedText.length > 1000) window.__paintedText.shift();
-      return fill.call(this, text, ...args);
-    };
+    const stroke = CanvasRenderingContext2D.prototype.stroke;
     CanvasRenderingContext2D.prototype.stroke = function (...args) {
-      if (!args.length) {
+      if (!args.length || args[0] instanceof Path2D) {
         window.__paintedStrokes.push(
           this.lineWidth *
             Math.hypot(this.getTransform().a, this.getTransform().b),
@@ -373,13 +366,8 @@ try {
         rects: p.querySelector(".graph-node-label").getClientRects().length,
       }));
     check(
-      "Modal preserves native node dimensions and the exact single-line backdrop title",
-      JSON.stringify(before) === JSON.stringify(after) &&
-        (await page.evaluate(
-          () =>
-            window.__paintedText.includes("Thoughtful notes") &&
-            !window.__paintedText.includes("Thoughtful"),
-        )),
+      "Modal preserves native node dimensions and single-line layout",
+      JSON.stringify(before) === JSON.stringify(after) && before.rects === 1,
       { before, after },
     );
     const animation = await page.locator(".ds-sheet").evaluate((p) => ({

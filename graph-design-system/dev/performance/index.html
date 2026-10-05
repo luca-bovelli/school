@@ -124,99 +124,130 @@
         run.disabled = false;
         return;
       }
-      const total = +document.querySelector("#count").value,
-        nested = document.querySelector("#nested").checked,
-        degree = +document.querySelector("#degree").value,
-        glass = document.querySelector("#glass").checked,
-        modal = document.querySelector("#modal").checked;
-      const groupCount = nested ? Math.min(5, Math.floor(total / 5)) : 0,
-        objects = {},
-        positions = {},
-        edges = {};
-      for (let i = 0; i < groupCount; i++) {
-        objects["g" + i] = {
-          type: "group",
-          parent: i ? "g" + (i - 1) : null,
-          label: "Level " + i,
+      try {
+        const total = +document.querySelector("#count").value,
+          nested = document.querySelector("#nested").checked,
+          degree = +document.querySelector("#degree").value,
+          glass = document.querySelector("#glass").checked,
+          modal = document.querySelector("#modal").checked;
+        const groupCount = nested ? Math.min(5, Math.floor(total / 5)) : 0,
+          objects = {},
+          positions = {},
+          edges = {};
+        for (let i = 0; i < groupCount; i++) {
+          objects["g" + i] = {
+            type: "group",
+            parent: i ? "g" + (i - 1) : null,
+            label: "Level " + i,
+          };
+          positions["g" + i] = i ? [20, 20] : [0, 0];
+        }
+        const leaves = total - groupCount;
+        for (let i = 0; i < leaves; i++) {
+          objects["n" + i] = {
+            type: "node",
+            parent: nested ? "g" + (i % groupCount) : null,
+            label: "Note " + i,
+            content: "A reproducible benchmark fixture.",
+          };
+          positions["n" + i] = [(i % 10) * 180, Math.floor(i / 10) * 100];
+        }
+        let edgeId = 0;
+        for (let i = 0; i < leaves; i++)
+          for (let j = 1; j <= degree && j < leaves; j++)
+            if (edgeId < 2000)
+              edges["e" + edgeId++] = {
+                source: "n" + i,
+                target: "n" + ((i + j) % leaves),
+                label: "",
+              };
+        const doc = {
+          schemaVersion: 1,
+          objects,
+          edges,
+          layout: { positions },
+          settings: c.document.settings,
         };
-        positions["g" + i] = i ? [20, 20] : [0, 0];
-      }
-      const leaves = total - groupCount;
-      for (let i = 0; i < leaves; i++) {
-        objects["n" + i] = {
-          type: "node",
-          parent: nested ? "g" + (i % groupCount) : null,
-          label: "Note " + i,
-          content: "A reproducible benchmark fixture.",
+        c.importJSON(JSON.stringify(doc));
+        c.show(null);
+        win.document.querySelector(".notebook-app").dataset.transparency = glass
+          ? "normal"
+          : "reduce";
+        // Exclude cold label rasterization and shader compilation from the steady-state sample.
+        // Assert the actual effect is ready rather than timing a CSS fallback or pending source.
+        if (modal) c.show({ kind: "file" });
+        const warmupStart = win.performance.now();
+        await new Promise((resolve, reject) => {
+          const check = () => {
+            const ready =
+              !glass ||
+              (!win.document.querySelector("[data-glass-source-pending]") &&
+                (modal
+                  ? !!win.document.querySelector(
+                      ".sheet-header [data-refracted=true]",
+                    ) &&
+                    !!win.document.querySelector("[data-progressive-blur=true]")
+                  : win.document.querySelectorAll(
+                      ".notebook-toolbar [data-refracted=true]",
+                    ).length === 3));
+            if (ready) resolve();
+            else if (win.performance.now() - warmupStart > 60000)
+              reject(Error("Shader source did not become ready"));
+            else setTimeout(check, 50);
+          };
+          setTimeout(check, 500);
+        });
+        const warmupMs = win.performance.now() - warmupStart;
+        c.profiler.start();
+        const start = win.performance.now();
+        output.textContent = "Measuring…";
+        await new Promise((resolve) => setTimeout(resolve, 6000));
+        const elapsed = win.performance.now() - start,
+          metrics = c.profiler.stop(),
+          frames = metrics["frame.interval"];
+        const nav = win.performance.getEntriesByType("navigation")[0];
+        latest = {
+          recordedAt: new Date().toISOString(),
+          userAgent: win.navigator.userAgent,
+          viewport: {
+            width: c.width,
+            height: c.height,
+            dpr: win.devicePixelRatio,
+          },
+          fixture: {
+            objects: total,
+            groups: groupCount,
+            edges: edgeId,
+            glass,
+            modal,
+          },
+          warmupMs,
+          elapsedMs: elapsed,
+          estimatedFPS: frames ? 1000 / frames.mean : null,
+          startup,
+          navigation: nav?.toJSON(),
+          heap: win.performance.memory
+            ? {
+                usedBytes: win.performance.memory.usedJSHeapSize,
+                totalBytes: win.performance.memory.totalJSHeapSize,
+              }
+            : null,
+          metrics,
+          limitations: [
+            "CPU submission timings include driver work; they are not GPU execution timings.",
+            "JS heap excludes GPU allocations.",
+            "Frame intervals are sampled by requestAnimationFrame, not native presentation timestamps.",
+          ],
         };
-        positions["n" + i] = [(i % 10) * 180, Math.floor(i / 10) * 100];
+        output.textContent = JSON.stringify(latest, null, 2);
+        document.querySelector("#download").disabled = false;
+      } catch (error) {
+        latest = null;
+        document.querySelector("#download").disabled = true;
+        output.textContent = "Benchmark failed: " + error.message;
+      } finally {
+        run.disabled = false;
       }
-      let edgeId = 0;
-      for (let i = 0; i < leaves; i++)
-        for (let j = 1; j <= degree && j < leaves; j++)
-          if (edgeId < 2000)
-            edges["e" + edgeId++] = {
-              source: "n" + i,
-              target: "n" + ((i + j) % leaves),
-              label: "",
-            };
-      const doc = {
-        schemaVersion: 1,
-        objects,
-        edges,
-        layout: { positions },
-        settings: c.document.settings,
-      };
-      c.importJSON(JSON.stringify(doc));
-      c.show(null);
-      win.document.querySelector(".notebook-app").dataset.transparency = glass
-        ? "normal"
-        : "reduce";
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      c.profiler.start();
-      if (modal) c.show({ kind: "file" });
-      const start = win.performance.now();
-      output.textContent = "Measuring…";
-      await new Promise((resolve) => setTimeout(resolve, 6000));
-      const elapsed = win.performance.now() - start,
-        metrics = c.profiler.stop(),
-        frames = metrics["frame.interval"];
-      const nav = win.performance.getEntriesByType("navigation")[0];
-      latest = {
-        recordedAt: new Date().toISOString(),
-        userAgent: win.navigator.userAgent,
-        viewport: {
-          width: c.width,
-          height: c.height,
-          dpr: win.devicePixelRatio,
-        },
-        fixture: {
-          objects: total,
-          groups: groupCount,
-          edges: edgeId,
-          glass,
-          modal,
-        },
-        elapsedMs: elapsed,
-        estimatedFPS: frames ? 1000 / frames.mean : null,
-        startup,
-        navigation: nav?.toJSON(),
-        heap: win.performance.memory
-          ? {
-              usedBytes: win.performance.memory.usedJSHeapSize,
-              totalBytes: win.performance.memory.totalJSHeapSize,
-            }
-          : null,
-        metrics,
-        limitations: [
-          "CPU submission timings include driver work; they are not GPU execution timings.",
-          "JS heap excludes GPU allocations.",
-          "Frame intervals are sampled by requestAnimationFrame, not native presentation timestamps.",
-        ],
-      };
-      output.textContent = JSON.stringify(latest, null, 2);
-      document.querySelector("#download").disabled = false;
-      run.disabled = false;
     };
     document.querySelector("#download").onclick = () => {
       const url = URL.createObjectURL(

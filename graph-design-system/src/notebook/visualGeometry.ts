@@ -75,34 +75,48 @@ export function objectClearance(
   id: string,
   useBrackets = true,
 ) {
-  const center = engine.center(id);
   const brackets =
     engine.doc.objects[id].type === "group" && useBrackets
       ? engine.brackets.get(id) || []
       : [];
-  const outlines = brackets.length
-    ? brackets.map((b) => b.points)
-    : [engine.polygon(id)];
   const closed = !brackets.length;
+  const outlines = (
+    closed ? [engine.polygon(id)] : brackets.map((b) => b.points)
+  ).map((points) => {
+    const segments: {
+      x: number;
+      y: number;
+      dx: number;
+      dy: number;
+      length: number;
+    }[] = [];
+    for (let i = 0; i < points.length - (closed ? 0 : 1); i++) {
+      const p = points[i],
+        q = points[(i + 1) % points.length],
+        dx = q[0] - p[0],
+        dy = q[1] - p[1];
+      segments.push({ x: p[0], y: p[1], dx, dy, length: dx * dx + dy * dy });
+    }
+    return segments;
+  });
   return (point: Point) => {
     let nearest = Infinity;
-    for (const polygon of outlines) {
-      for (let i = 0; i < polygon.length - (closed ? 0 : 1); i++) {
-        const a = polygon[i],
-          b = polygon[(i + 1) % polygon.length],
-          delta = G.sub(b, a);
-        const length = G.dot(delta, delta);
-        const t = length
-          ? G.clamp(G.dot(G.sub(point, a), delta) / length, 0, 1)
+    for (const outline of outlines) {
+      let inside = closed;
+      for (const edge of outline) {
+        const x = point[0] - edge.x,
+          y = point[1] - edge.y;
+        if (edge.dx * y - edge.dy * x < -1e-7) inside = false;
+        const t = edge.length
+          ? G.clamp((x * edge.dx + y * edge.dy) / edge.length, 0, 1)
           : 0;
-        nearest = Math.min(
-          nearest,
-          G.length(G.sub(point, G.add(a, G.mul(delta, t)))),
-        );
+        const dx = x - t * edge.dx,
+          dy = y - t * edge.dy;
+        nearest = Math.min(nearest, dx * dx + dy * dy);
       }
-      if (closed && G.contains(polygon, point)) return -nearest;
+      if (inside) return -Math.sqrt(nearest);
     }
-    return nearest;
+    return Math.sqrt(nearest);
   };
 }
 function clearanceParameter(

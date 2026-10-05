@@ -7,6 +7,8 @@ for (const script of [
   "verify-model.mjs",
   "verify-document.mjs",
   "verify-history.mjs",
+  "verify-rectangle-contact.mjs",
+  "verify-shared-rendering.mjs",
   ["verify-library.mjs", "chromium"],
   ["verify-library.mjs", "webkit"],
   "verify-notebook.mjs",

@@ -6,6 +6,7 @@ A black-canvas graph editor and reusable glass UI. Published editor: [luca-graph
 
 ```sh
 npm ci
+python -m pip install -r requirements-qa.txt
 npx playwright install chromium webkit
 npm run build
 npm run preview
@@ -19,7 +20,7 @@ npm run verify
 npm run format:check
 ```
 
-`npm run verify` covers types, model commands, Tiptap schemas/migration and unified text/graph history, two embedded editors, desktop/touch flows, modal animation in Chromium/WebKit, and WebGL context recovery. Screenshots and reports go to `preview/qa/`. `verify:glass`, `verify:sheets` and the historical visual suites provide additional focused checks; historical fixtures may describe earlier design revisions.
+`npm run verify` covers types, model commands, Tiptap schemas/migration and unified text/graph history, two embedded editors, desktop/touch flows, modal animation in Chromium/WebKit, WebGL context recovery, native-versus-shader label geometry and numeric progressive-blur checks. Screenshots and reports go to `preview/qa/`. `verify:glass`, `verify:sheets` and the historical visual suites provide additional focused checks; historical fixtures may describe earlier design revisions.
 
 ## Document format
 
@@ -27,7 +28,7 @@ Saved/exported data is Tiptap JSON: a `doc` containing ordinary text blocks and 
 
 [Document format and migration](DOCUMENT-FORMAT.md) specifies the schema, limits and multiple-graph behavior. Existing version-1 saves migrate automatically into `graph-notebook-v2`; the original save stays intact. Invalid loads remain recoverable. The current note UI edits plain text; unchanged text retains imported formatting, while a text edit replaces that note's body with paragraphs.
 
-Graph commands and native text transactions share a ProseMirror document/history built from Tiptap extensions. Each completed drag or editing session is one undo step; physics and previews do not create history. Custom text extensions can be supplied by a host. See [architecture](ARCHITECTURE.md) and the proposed [performance goals](PERFORMANCE-GOALS.md).
+Graph commands and native text transactions share a ProseMirror document/history built from Tiptap extensions. Each completed drag or editing session is one undo step; physics and previews do not create history. Custom text extensions can be supplied by a host. See [architecture](ARCHITECTURE.md) and the proposed [performance goals](PERFORMANCE-GOALS.md). The [rendering pipeline](RENDERING-PIPELINE.md) describes the shared primitives and native label cache.
 
 ## Reuse
 
@@ -48,7 +49,7 @@ const controller = new NotebookController(null)
 The package also exports controls from its root, `Sheet`, and `GlassBackdrop`. Importing it does not mount an application. Multiple persistent editors should use distinct controller `storageKey` options. Apply `data-graph-ui` to a generic UI root for scoped resets/tokens.
 
 ```tsx
-import { graphExtensions } from '@graph-notes/design-system/tiptap'
+import { graphExtensions } from "@graph-notes/design-system/tiptap";
 // Add graphExtensions alongside StarterKit in a host Tiptap editor.
 ```
 
@@ -70,12 +71,12 @@ Group membership uses rectangular node corners, separate from visual hull paddin
 
 ## Performance and architecture
 
-[Architecture](ARCHITECTURE.md) maps ownership and extension points. [Code review](CODE-REVIEW.md) records findings and implementation status. [Performance plan](PERFORMANCE-PLAN.md) covers loading, frames/input, CPU/GPU, memory, scale and device testing.
+[Architecture](ARCHITECTURE.md) maps ownership and extension points. [Code review](CODE-REVIEW.md) records findings and implementation status. [Performance plan](PERFORMANCE-PLAN.md) covers loading, frames/input, CPU/GPU, memory, scale and device testing. [First optimization results](PERFORMANCE-RESULTS.md) records the measured changes and remaining targets.
 
 Open `http://127.0.0.1:4178/performance/index.html` for repeatable fixtures (5–500 objects, nested groups, 0–2000 edges), glass/modal toggles and downloadable stage timings. Profiling is opt-in; production omits the diagnostic global. CPU submission times are not GPU execution times. Physical iPhone/Safari profiling remains necessary before claiming a hardware performance budget.
 
 ## Publish
 
-`npm run build:netlify` produces only the editor and hashed JS/CSS assets in `dist/`, with immutable asset caching. QA and local saves are excluded. `npm run deploy:netlify` updates the linked site using an environment token or the existing CLI login; credentials are never embedded in the app. `netlify.toml` supports a Git-connected build with this directory as its base.
+`npm run build:netlify` produces only the editor and hashed JS/CSS assets in `dist/`, with immutable asset caching. QA and local saves are excluded. Run `npm run verify:production` after the production build to validate its local server without debug globals; `npm run verify:netlify` checks the deployed assets and UI. `npm run deploy:netlify` updates the linked site using an environment token or the existing CLI login; credentials are never embedded in the app. `netlify.toml` supports a Git-connected build with this directory as its base.
 
 The standalone `graph-notebook-dark.html`, component gallery `design-system.html`, and retained original geometry reference are development artifacts. They are regenerated by the build and are not required by consumers.

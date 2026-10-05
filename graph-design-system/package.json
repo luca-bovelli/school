@@ -43,7 +43,7 @@
     "verify:sheet-gallery": "node scripts/build-sheet-gallery.mjs",
     "build:netlify": "node scripts/build.mjs --production && node scripts/prepare-netlify.mjs",
     "deploy:netlify": "node scripts/deploy-netlify.mjs",
-    "verify:netlify": "node scripts/verify-netlify-nesting.mjs chromium && node scripts/verify-netlify-nesting.mjs webkit",
+    "verify:netlify": "node scripts/verify-production.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "build:library": "node scripts/build-library.mjs",
     "prepack": "npm run build:library",
@@ -54,7 +54,10 @@
     "verify:library": "npm run build:library && node scripts/verify-library.mjs chromium && node scripts/verify-library.mjs webkit",
     "format": "prettier --write src scripts dev package.json tsconfig.json",
     "format:check": "prettier --check src scripts dev package.json tsconfig.json",
-    "verify:history": "node scripts/verify-history.mjs"
+    "verify:history": "node scripts/verify-history.mjs",
+    "verify:rendering": "node scripts/verify-shared-rendering.mjs",
+    "verify:performance": "node scripts/verify-performance.mjs",
+    "verify:production": "node scripts/verify-production.mjs local"
   },
   "peerDependencies": {
     "@tiptap/core": "^3.31.4",
@@ -91,6 +94,7 @@
   "files": [
     "lib",
     "README.md",
-    "DOCUMENT-FORMAT.md"
+    "DOCUMENT-FORMAT.md",
+    "RENDERING-PIPELINE.md"
   ]
 }

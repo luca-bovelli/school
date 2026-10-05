@@ -6,12 +6,14 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { CanvasPrimitives } from "../rendering/CanvasPrimitives";
 import type { GlassBackdrop } from "../primitives/GlassRefraction";
 import { ARROWHEAD } from "./arrowhead";
 import { GRID } from "./canvasGrid";
 import { DottedContour } from "./DottedContour";
 import { Model } from "./graph-core.js";
-import { presentGraph } from "./GraphPresentation";
+import { GraphLabels } from "./GraphLabels";
+import { measureGraphLayout, presentGraph } from "./GraphPresentation";
 import { NotebookController } from "./NotebookController";
 import { paintGraphBackdrop } from "./paintGraphBackdrop";
 import type { Point } from "./types";
@@ -46,6 +48,11 @@ function GraphCanvasImpl({
   const nodes = useRef(new Map<string, HTMLDivElement>());
   const nodeContours = useRef(new Map<string, SVGPathElement>());
   const groups = useRef(new Map<string, SVGGElement>());
+  const primitives = useRef(new CanvasPrimitives());
+  const labels = useRef<GraphLabels | null>(null);
+  const labelLayer = () =>
+    (labels.current ||= new GraphLabels(() => backdrop?.invalidate()));
+  labelLayer();
   const labelWidths = useRef(new Map<string, number>());
   const edges = useRef(new Map<string, SVGGElement>());
   const box = useRef<SVGPathElement>(null),
@@ -53,6 +60,7 @@ function GraphCanvasImpl({
     previewHead = useRef<SVGPathElement>(null),
     drop = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
+  const measuredRevision = useRef(-1);
   const elements = () => ({
     world: world.current,
     svgWorld: svgWorld.current,
@@ -62,6 +70,7 @@ function GraphCanvasImpl({
     nodeContours: nodeContours.current,
     groups: groups.current,
     labelWidths: labelWidths.current,
+    labels: labelLayer(),
     edges: edges.current,
     box: box.current,
     preview: preview.current,
@@ -82,24 +91,15 @@ function GraphCanvasImpl({
     .map(([id, object]) => id + ":" + object.label)
     .join("\0");
   useLayoutEffect(() => {
-    for (const [id, element] of nodes.current) {
-      const face = element.querySelector<HTMLElement>(".graph-node-face")!;
-      c.engine.sizes.set(id, [face.offsetWidth, face.offsetHeight]);
-    }
-    for (const id of labelWidths.current.keys())
-      if (!c.document.objects[id]) labelWidths.current.delete(id);
-    for (const [id, element] of groups.current) {
-      const text = element.querySelector<SVGTextPathElement>("textPath");
-      if (text) labelWidths.current.set(id, text.getComputedTextLength());
-    }
-    c.engine.rebuild();
+    measureGraphLayout(c, elements());
     if (!initialized.current) {
       c.resize(root.current!.clientWidth, root.current!.clientHeight, true);
       initialized.current = true;
       c.frame(0);
     }
+    measuredRevision.current = c.documentRevision;
     presentGraph(c, elements(), performance.now(), 0);
-  }, [c, labelSignature]);
+  }, [c, labelSignature, c.documentRevision]);
   useEffect(() => {
     let frame = 0,
       previous = performance.now(),
@@ -110,8 +110,19 @@ function GraphCanvasImpl({
       previous = now;
       c.profiler.record("frame.interval", interval);
       const renderStart = c.profiler.enabled ? performance.now() : 0;
+      // A transaction can arrive before React commits the corresponding native labels.
+      // Keep presenting the last committed DOM until its measured layout is ready.
+      if (measuredRevision.current !== c.documentRevision) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
       c.profiler.measure("simulation", () => c.frame(dt));
       const domStarted = c.profiler.enabled ? performance.now() : 0;
+      labelLayer().enabled =
+        !!backdrop &&
+        root.current?.closest<HTMLElement>(".notebook-app")?.dataset
+          .transparency !== "reduce" &&
+        !matchMedia("(prefers-contrast: more)").matches;
       presentGraph(c, elements(), now, dt);
       if (now - saveTime > 2000) {
         c.save();
@@ -124,16 +135,18 @@ function GraphCanvasImpl({
         c.width,
         c.height,
         now,
-        (ctx) =>
-          paintGraphBackdrop(
-            ctx,
-            c,
-            nodes.current,
-            groups.current,
-            nodeContours.current,
-            root.current!,
-          ),
+        (ctx) => paintGraphBackdrop(ctx, c, elements(), primitives.current),
         () =>
+          labels.current!.cache.revision +
+          ":" +
+          preview.current?.getAttribute("d") +
+          ":" +
+          preview.current?.style.visibility +
+          ":" +
+          box.current?.getAttribute("d") +
+          ":" +
+          box.current?.style.display +
+          ":" +
           c.documentRevision +
           ":" +
           c.selected.join(",") +
@@ -167,6 +180,13 @@ function GraphCanvasImpl({
         c.profiler.record("frame.cpu", performance.now() - renderStart);
       frame = requestAnimationFrame(draw);
     };
+    const refreshTypography = () => {
+      labelLayer().invalidate();
+      primitives.current.invalidate();
+      measureGraphLayout(c, elements());
+      backdrop?.invalidate();
+    };
+    document.fonts?.addEventListener("loadingdone", refreshTypography);
     const element = root.current!;
     let initial = !initialized.current;
     const resize = () => {
@@ -201,11 +221,14 @@ function GraphCanvasImpl({
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", refreshTypography);
       element.removeEventListener("wheel", wheel);
       window.removeEventListener("blur", cancel);
       window.removeEventListener("pagehide", save);
       c.cancelGesture();
       c.save();
+      labels.current?.cache.dispose();
+      labels.current = null;
     };
   }, [c, backdrop]);
   const point = (event: { clientX: number; clientY: number }): Point => {

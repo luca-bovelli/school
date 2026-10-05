@@ -218,7 +218,9 @@ try {
     await page.evaluate(() => window.notebookDebug.show({ kind: "file" }));
     await page.locator(".ds-sheet[open]").waitFor();
     const states = [];
-    for (const time of [0, 80, 320]) {
+    // Sample before the fine text pattern reaches the 8-bit contrast floor.
+    // Two heavily blurred frames may differ by a quantization step even as sigma grows.
+    for (const time of [0, 20, 320]) {
       await frame(page, time);
       states.push(await pixels(page, layout + "-" + time, regions));
       check(

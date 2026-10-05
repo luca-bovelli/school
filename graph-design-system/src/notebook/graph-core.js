@@ -1,3 +1,4 @@
+import { rectangleContact } from "./rectangleContact.js";
 import { Geometry } from "./geometry.js";
 import { NotebookModel as Model } from "./notebookModel.js";
 export { Geometry, Model };
@@ -140,15 +141,41 @@ class GraphEngine {
     ];
     for (const scope of scopes) {
       const ids = Model.children(d, scope);
+      const bodies = new Map(
+        ids.map((id) => {
+          const shape = this.shapes.get(id),
+            position = d.layout.positions[id],
+            b = shape.bounds;
+          return [
+            id,
+            {
+              polygon: shape.points.map((p) => G.add(p, position)),
+              bounds: {
+                x: b.x + position[0],
+                y: b.y + position[1],
+                r: b.r + position[0],
+                b: b.b + position[1],
+              },
+            },
+          ];
+        }),
+      );
       for (let i = 0; i < ids.length; i++)
         for (let j = i + 1; j < ids.length; j++) {
           const a = ids[i],
             b = ids[j],
             sa = this.shapes.get(a),
             sb = this.shapes.get(b);
-          const pa = sa.points.map((p) => G.add(p, d.layout.positions[a]));
-          const pb = sb.points.map((p) => G.add(p, d.layout.positions[b]));
-          const c = G.contact(pa, pb, d.settings.repulsion);
+          const ba = bodies.get(a),
+            bb = bodies.get(b);
+          const contact = () =>
+            G.contact(ba.polygon, bb.polygon, d.settings.repulsion);
+          const c =
+            d.settings.repulsion === "euclidean" &&
+            d.objects[a].type === "node" &&
+            d.objects[b].type === "node"
+              ? rectangleContact(ba.bounds, bb.bounds, contact)
+              : contact();
           // Area scales the force coefficient directly. The reference area merely
           // sets units; there is no square root or depth-dependent multiplier.
           const strength =
@@ -616,6 +643,27 @@ const Curves = (() => {
           ? `M ${pathPoint(points[0])} Q ${pathPoint(points[1])} ${pathPoint(points[2])}`
           : `M ${pathPoint(points[0])} C ${pathPoint(points[1])} ${pathPoint(points[2])} ${pathPoint(points[3])}`,
       at(t) {
+        const u = 1 - t;
+        if (points.length === 3)
+          return [
+            u * u * points[0][0] +
+              2 * u * t * points[1][0] +
+              t * t * points[2][0],
+            u * u * points[0][1] +
+              2 * u * t * points[1][1] +
+              t * t * points[2][1],
+          ];
+        if (points.length === 4)
+          return [
+            u * u * u * points[0][0] +
+              3 * u * u * t * points[1][0] +
+              3 * u * t * t * points[2][0] +
+              t * t * t * points[3][0],
+            u * u * u * points[0][1] +
+              3 * u * u * t * points[1][1] +
+              3 * u * t * t * points[2][1] +
+              t * t * t * points[3][1],
+          ];
         let row = points;
         while (row.length > 1)
           row = row

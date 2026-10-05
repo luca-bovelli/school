@@ -88,7 +88,10 @@ Brightness is intentionally editable; all other optical values come from the one
 - `shaders/material.glsl`: transmission and the approved normal-based rim.
 - `shaderSources.ts`: GLSL assembly from the preset.
 - `GlassBackdrop.ts`: one WebGL context/atlas, cached live scene and linear-light mip pyramid.
-- `modalShaders.ts`: the existing progressive dialog backdrop, independent of the material.
+- `modalShaders.ts`: true axis-dependent variable Gaussian blur and dialog composition.
+- `linearBlur.ts`: capability-tested half-float storage for exact paired Gaussian taps.
+- `webglProgram.ts`: shader compilation and temporary-resource ownership.
+- `../../rendering/`: reusable native-label cache and SVG primitive adapter.
 - `primitives/GlassRefraction.tsx`: thin React bindings.
 
 For an axis half-extent a and c=a-r, let H(t)=t+sqrt(t²+(r/n)²). The normalized axis is
@@ -99,7 +102,7 @@ The shape is `Ax + Ay + Bf(Az) = 1`, with `Bf(v)=(1-f)v/(1-fv)`. Z cap height is
 
 The renderer converts the scene to linear light, propagates micro-slope covariance through locally planar interfaces and filters the refracted background with an elliptical footprint. Both Fresnel interfaces attenuate transmission. It composites the #4C4C4C/42% display-space coating, decodes to linear light, then adds the sharp, intentionally stylized rim and encodes the output for display. No frosting blur is applied to lighting or DOM text.
 
-This is the approved local optical approximation. Internal reflection bounces remain untraced. Rendering uses one shared GPU context, an atlas, cached scene textures and existing update throttling; hardware performance benchmarking is still deferred.
+This is the approved local optical approximation. Internal reflection bounces remain untraced. Rendering uses one shared GPU context, lazy shader programs, cached scene textures and a single atlas transfer per frame. The notebook scene adapter translates native primitives and browser-rasterized text, preserving label layout. [The rendering pipeline](../../../RENDERING-PIPELINE.md) covers progressive blur and cache ownership. Software profiling is recorded; physical-device GPU benchmarking remains necessary.
 
 ## Build
 

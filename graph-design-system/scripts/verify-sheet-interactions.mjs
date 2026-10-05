@@ -138,7 +138,13 @@ async function sheetProbe(page, mobile) {
           y: r.y,
           bottom: r.bottom,
           opacity: s.opacity,
-          canvas: { x: b.x, y: b.y, w: b.width, h: b.height },
+          canvas: {
+            x: b.x,
+            y: b.y,
+            w: b.width,
+            h: b.height,
+            position: getComputedStyle(canvas).position,
+          },
           camera: { ...c.camera },
           world: document.querySelector(".graph-world").style.transform,
           clip: getComputedStyle(document.querySelector(".sheet-header"))
@@ -162,13 +168,16 @@ async function sheetProbe(page, mobile) {
   );
   check(
     (mobile ? "Phone" : "Desktop") +
-      " shader backdrop stays in viewport space throughout slide",
+      " shader keeps a fixed screen origin and covers the visible blur region",
     records.every(
       (r) =>
-        r.canvas.x === 0 &&
-        r.canvas.y === 0 &&
-        r.canvas.w === r.viewport.w &&
-        r.canvas.h === r.viewport.h,
+        r.canvas.position === "fixed" &&
+        r.canvas.x === records[0].canvas.x &&
+        r.canvas.y === records[0].canvas.y &&
+        r.canvas.w === records[0].canvas.w &&
+        r.canvas.h <= r.viewport.h + 1 &&
+        r.canvas.y + r.canvas.h >=
+          (mobile ? Math.min(r.viewport.h, r.y) : r.viewport.h) - 1,
     ),
     records.map((r) => r.canvas),
   );

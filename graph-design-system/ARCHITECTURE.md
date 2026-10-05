@@ -5,13 +5,14 @@
 - `src/primitives/`: reusable controls, menus, portal, animated Sheet and glass provider. A provider root scopes materials, floating content and focus.
 - `src/design/`: colors, motion, typography and shared geometry. Edit `geometry.json`; `generate-geometry.mjs` emits its CSS counterpart.
 - `src/shapes/`: analytic squircle equation, contour tracing and native element binding.
+- `src/rendering/`: reusable native text rasterization/cache, fractional CSS box measurement and SVG-to-Canvas2D primitive translation. It has no notebook model dependency.
 - `src/materials/glass/`: generic WebGL renderer, analytic material and modal blur shaders. It accepts scene painting, local root coordinates, surface bounds and animation progress. It has no notebook selectors or graph model dependency.
 - `src/notebook/document.ts`: Tiptap JSON boundary, validation, migration and rich text preservation. `tiptap.ts` declares the graph extensions; `NotebookDocument.ts` owns the ProseMirror state and history built from those extensions and the host text schema.
 - `src/notebook/notebookModel.ts`: canonical typed graph operations and hierarchy index.
 - `src/notebook/geometry.js`: retained pure geometry algorithms. `graph-core.js`: simulation, curves and routing; imports the typed model rather than maintaining another model implementation.
 - `NotebookEngine.ts`: nested hull geometry, raw membership hulls and virtual stretch projection.
 - `NotebookController.ts`: graph commands, selection, pointer/keyboard state, drag preview and persistence. Commands commit through `NotebookDocument`; no controller undo/redo stacks remain.
-- `GraphCanvas.tsx`: React structure, DOM registries and animation scheduling. `GraphPresentation.ts`: frame DOM writes. `paintGraphBackdrop.ts`: notebook-owned scene adapter for the material renderer.
+- `GraphCanvas.tsx`: React structure, DOM registries and animation scheduling. `GraphPresentation.ts`: frame DOM writes. `GraphLabels.ts`: cached native HTML/SVG label adapter. `paintGraphBackdrop.ts`: stacking/transforms of shared primitives for the material source.
 - `panels/`: independent editor, rename, search, physics, help and file views. `NotebookApp.tsx` composes them with toolbar/menu actions and active-editor shortcuts.
 - `performance.ts` and `dev/performance/`: opt-in bounded measurements and repeatable fixtures.
 

@@ -1,140 +1,83 @@
-import { ARROWHEAD, arrowheadPoints } from "./arrowhead";
+import { CanvasPrimitives } from "../rendering/CanvasPrimitives";
 import { paintCanvasGrid } from "./canvasGrid";
-import { strokeDottedContour } from "./DottedContour";
 import { Model } from "./graph-core.js";
-import { paintNodeLabel } from "./nodeLabelLayout";
+import type { GraphElements } from "./GraphPresentation";
 import type { NotebookController } from "./NotebookController";
-
-/** Paint the same live geometry into the app-owned refraction texture. */
+/** Translate native primitives into the shared shader source. Camera and pressed-object
+ * transforms are identical to presentation; browser text tiles carry their native layout.
+ */
 export function paintGraphBackdrop(
   ctx: CanvasRenderingContext2D,
   c: NotebookController,
-  nodes: Map<string, HTMLDivElement>,
-  groups: Map<string, SVGGElement>,
-  nodeContours: Map<string, SVGPathElement>,
-  root: HTMLElement,
+  elements: GraphElements,
+  primitives: CanvasPrimitives,
 ) {
-  const theme = getComputedStyle(root),
-    family = theme.fontFamily;
-  const colour = (token: string) => theme.getPropertyValue(token).trim();
+  const { labels } = elements;
+  if (!labels.cache.ready) return false;
   const cam = c.camera;
   paintCanvasGrid(ctx, c.width, c.height, cam);
   ctx.save();
   ctx.translate(cam.x, cam.y);
   ctx.scale(cam.z, cam.z);
-  for (const [id, o] of Object.entries(c.document.objects)) {
-    if (o.type !== "group") continue;
+  for (const [id, element] of elements.groups) {
     const center = c.engine.center(id),
       scale = c.visualScales.get(id) || 1;
     ctx.save();
     ctx.translate(...center);
     ctx.scale(scale, scale);
     ctx.translate(-center[0], -center[1]);
-    const poly = c.engine.polygon(id);
-    ctx.beginPath();
-    poly.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
-    ctx.closePath();
-    if (!o.parent) {
-      ctx.fillStyle = colour("--graph-group");
-      ctx.fill();
-    }
-    const outline = groups
-      .get(id)
-      ?.querySelector<SVGPathElement>(".graph-contour");
-    strokeDottedContour(
+    primitives.paint(
       ctx,
+      element.querySelector<SVGPathElement>(".graph-group-fill"),
       cam.z * scale,
-      c.selected.includes(id),
-      outline || null,
-      c.selected.includes(id)
-        ? colour("--graph-selected")
-        : "rgba(255,255,255,.12)",
     );
-    for (const b of c.engine.brackets.get(id) || []) {
-      ctx.strokeStyle = colour("--muted");
-      ctx.lineWidth = 1.75 / (cam.z * scale);
-      ctx.lineJoin = "round";
-      ctx.stroke(new Path2D(b.d));
-    }
-    const label = c.engine.label(id, o.label.length * 7.3);
-    ctx.font = "500 13px " + family;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = c.selected.includes(id)
-      ? colour("--graph-selected")
-      : colour("--graph-label");
-    ctx.fillText(o.label, label.center[0], label.center[1]);
+    primitives.paint(
+      ctx,
+      element.querySelector<SVGPathElement>(".graph-brackets"),
+      cam.z * scale,
+    );
+    const label = labels.positions.get("g:" + id);
+    if (c.document.objects[id].label && label)
+      labels.paint(ctx, "g:" + id, ...label);
     ctx.restore();
   }
-  for (const [id, curve] of c.paths) {
-    const e = c.document.edges[id];
-    if (!e || !curve.d) continue;
-    const selected = c.edges.includes(id);
-    ctx.strokeStyle = selected
-      ? colour("--graph-selected")
-      : colour("--graph-edge");
-    ctx.lineWidth = (selected ? 2 : 1.75) / cam.z;
-    ctx.lineCap = "butt";
-    ctx.stroke(new Path2D(curve.d));
-    ctx.beginPath();
-    arrowheadPoints(curve, cam.z).forEach((point, index) =>
-      index ? ctx.lineTo(...point) : ctx.moveTo(...point),
+  for (const [id, element] of elements.edges) {
+    if (!c.paths.get(id)?.d) continue;
+    primitives.paint(
+      ctx,
+      element.querySelector<SVGPathElement>(".graph-edge"),
+      cam.z,
     );
-    ctx.lineWidth = ARROWHEAD.strokeWidth / cam.z;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.stroke();
-    if (e.label) {
-      const p = curve.at(0.5);
-      ctx.font = "12px " + family;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = "#000";
-      ctx.strokeText(e.label, p[0], p[1] - 7);
-      ctx.fillStyle = colour("--secondary");
-      ctx.fillText(e.label, p[0], p[1] - 7);
-    }
+    primitives.paint(
+      ctx,
+      element.querySelector<SVGPathElement>(".graph-arrowhead"),
+      cam.z,
+    );
+    const label = labels.positions.get("e:" + id);
+    if (c.document.edges[id].label && label)
+      labels.paint(ctx, "e:" + id, ...label);
   }
-  for (const [id, element] of nodes) {
-    const o = c.document.objects[id];
-    if (!o) continue;
+  primitives.paint(ctx, elements.preview, cam.z);
+  primitives.paint(ctx, elements.previewHead, cam.z);
+  for (const [id, element] of elements.nodes) {
     const p = Model.world(c.document, id),
-      selected = c.selected.includes(id),
       scale = c.visualScales.get(id) || 1;
+    const face = element.querySelector<HTMLElement>(".graph-node-face")!,
+      contour = elements.nodeContours.get(id);
+    if (contour) {
+      ctx.fillStyle = primitives.background(face);
+      ctx.fill(primitives.geometry(contour));
+    }
     ctx.save();
     ctx.translate(...p);
     ctx.scale(scale, scale);
-    ctx.beginPath();
-    c.engine
-      .polygon(id)
-      .forEach((q, i) =>
-        i
-          ? ctx.lineTo(q[0] - p[0], q[1] - p[1])
-          : ctx.moveTo(q[0] - p[0], q[1] - p[1]),
-      );
-    ctx.closePath();
-    ctx.fillStyle = selected
-      ? colour("--graph-node-hover")
-      : colour("--graph-node");
-    ctx.fill();
-    if (selected)
-      strokeDottedContour(
-        ctx,
-        cam.z * scale,
-        true,
-        nodeContours.get(id) || null,
-        colour("--graph-selected"),
-      );
-    ctx.fillStyle = colour("--primary");
-    paintNodeLabel(
-      ctx,
-      element.querySelector<HTMLElement>(".graph-node-face")!,
-      cam.z,
-      scale,
-      colour("--muted"),
-    );
+    labels.paint(ctx, "n:" + id, 0, 0);
     ctx.restore();
   }
+  // Native node contours are a separate top layer, above all faces and edges.
+  for (const contour of elements.nodeContours.values())
+    primitives.paint(ctx, contour, cam.z);
   ctx.restore();
+  primitives.paint(ctx, elements.box, 1);
+  return true;
 }

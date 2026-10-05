@@ -36,3 +36,8 @@ export type { GlassGeometry } from "./materials/glass/geometry";
 export { GLASS_PRESET } from "./materials/glass/preset";
 
 export { Sheet, SheetPresenceContext } from "./primitives/Sheet";
+
+export { CanvasPrimitives } from "./rendering/CanvasPrimitives";
+export { NativeTextCache, rasterizeText } from "./rendering/NativeTextCache";
+export type { TextTile } from "./rendering/NativeTextCache";
+export { layoutBox } from "./rendering/layoutBox";

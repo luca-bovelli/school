@@ -1,3 +1,5 @@
+import { layoutBox } from "../rendering/layoutBox";
+import type { GraphLabels } from "./GraphLabels";
 import { arrowheadPath } from "./arrowhead";
 import { gridMetrics } from "./canvasGrid";
 import { updateDottedContour } from "./DottedContour";
@@ -13,11 +15,39 @@ export interface GraphElements {
   nodeContours: Map<string, SVGPathElement>;
   groups: Map<string, SVGGElement>;
   labelWidths: Map<string, number>;
+  labels: GraphLabels;
   edges: Map<string, SVGGElement>;
   box: SVGPathElement | null;
   preview: SVGPathElement | null;
   previewHead: SVGPathElement | null;
   drop: HTMLDivElement | null;
+}
+/** Measure native text only on a committed content/font change, never on overlay animation. */
+export function measureGraphLayout(
+  c: NotebookController,
+  elements: GraphElements,
+) {
+  for (const [id, element] of elements.nodes)
+    c.engine.sizes.set(
+      id,
+      layoutBox(element.querySelector<HTMLElement>(".graph-node-face")!),
+    );
+  for (const id of elements.labelWidths.keys())
+    if (!c.document.objects[id]) elements.labelWidths.delete(id);
+  for (const [id, element] of elements.groups) {
+    const text = element.querySelector<SVGTextElement>("text");
+    if (text) {
+      // A textPath can omit glyphs outside its current path. Measure the complete
+      // native text run before choosing a new path length, avoiding that feedback loop.
+      const probe = text.cloneNode(false) as SVGTextElement;
+      probe.textContent = text.textContent;
+      probe.style.visibility = "hidden";
+      element.append(probe);
+      elements.labelWidths.set(id, probe.getComputedTextLength());
+      probe.remove();
+    }
+  }
+  c.engine.rebuild();
 }
 /** Presentation only: this writes existing graph geometry and never measures an overlay. */
 export function presentGraph(
@@ -27,6 +57,18 @@ export function presentGraph(
   dt: number,
 ) {
   const cam = c.camera;
+  const { labels } = elements;
+  labels.retain(
+    new Set([
+      ...[...elements.nodes.keys()].map((id) => "n:" + id),
+      ...[...elements.groups.keys()]
+        .filter((id) => c.document.objects[id]?.label)
+        .map((id) => "g:" + id),
+      ...[...elements.edges.keys()]
+        .filter((id) => c.document.edges[id]?.label)
+        .map((id) => "e:" + id),
+    ]),
+  );
   const pressed =
     c.gesture && ["pending", "drag"].includes(c.gesture.kind)
       ? c.gesture.hit.object
@@ -60,6 +102,13 @@ export function presentGraph(
   for (const [id, e] of elements.nodes) {
     if (!c.document.objects[id]) continue;
     const p = Model.world(c.document, id);
+    const face = e.querySelector<HTMLElement>(".graph-node-face")!;
+    labels.node(
+      id,
+      face,
+      c.document.objects[id].label + ":" + !!c.document.objects[id].content,
+      c.engine.sizes.get(id)!,
+    );
     e.style.left = p[0] + "px";
     e.style.top = p[1] + "px";
     const scale = c.visualScales.get(id) || 1;
@@ -105,15 +154,28 @@ export function presentGraph(
       (c.engine.brackets.get(id) || []).map((b) => b.d).join(" "),
     );
     const text = e.querySelector<SVGTextPathElement>("textPath"),
-      length =
-        elements.labelWidths.get(id) ||
-        c.document.objects[id].label.length * 7.3;
+      length = elements.labelWidths.get(id) ?? 0;
     const label = c.engine.label(id, length);
+    labels.positions.set("g:" + id, label.center);
+    const shared = c.document.objects[id].label
+      ? labels.group(
+          id,
+          e,
+          label.points,
+          label.center,
+          label.offset,
+          c.document.objects[id].label + ":" + e.classList.contains("selected"),
+        )
+      : {
+          path: label.points.map((p) => G.sub(p, label.center)),
+          offset: label.offset,
+        };
     e.querySelector(".graph-group-label-path")?.setAttribute(
       "d",
-      "M " + label.points.map((p) => p.join(" ")).join(" L "),
+      "M " +
+        shared.path!.map((p) => G.add(p, label.center).join(" ")).join(" L "),
     );
-    text?.setAttribute("startOffset", label.offset + "%");
+    text?.setAttribute("startOffset", shared.offset + "%");
     e.classList.toggle("drop-target", c.gesture?.drop?.parent === id);
     e.classList.toggle(
       "drop-exit",
@@ -135,6 +197,9 @@ export function presentGraph(
       p = curve.at(0.5);
     label?.setAttribute("x", String(p[0]));
     label?.setAttribute("y", String(p[1] - 7));
+    labels.positions.set("e:" + id, [p[0], p[1] - 7]);
+    if (c.document.edges[id]?.label)
+      labels.edge(id, e, c.document.edges[id].label);
   }
   const gesture = c.gesture;
   if (elements.box) {

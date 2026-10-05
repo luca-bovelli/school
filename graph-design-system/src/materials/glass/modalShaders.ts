@@ -2,52 +2,95 @@ import squircle from "../../shapes/squircle.glsl";
 import { colourSpace } from "./commonShaders";
 const field = `
 float proximity(vec2 p){
-  float phone=blurAxis;
   float horizontal=smoothstep(blurRectangle.x-min(240.,viewport.x*.18),blurRectangle.x+min(48.,blurRectangle.z*.1),p.x);
   float vertical=smoothstep(max(0.,blurRectangle.y-min(160.,viewport.y*.18)),min(viewport.y,blurRectangle.y+72.),p.y);
-  return mix(horizontal,vertical,phone);
+  return mix(horizontal,vertical,blurAxis);
 }`;
+/** An axis-dependent variable Gaussian is separable when the varying axis is filtered first.
+ * The second pass samples neighbors with the exact same sigma as its output pixel.
+ * Dense source-texel taps avoid the repeated grid from sparse, expanded kernels.
+ */
 export const blurFragment = `precision highp float; varying vec2 uv;
 uniform sampler2D scene; uniform vec2 viewport; uniform vec2 direction;
-uniform float sigma; uniform float sampleStep;
+uniform vec4 rectangle; uniform vec4 sourceRectangle; uniform vec4 blurRectangle;
+uniform float blurAxis; uniform float blurProgress; uniform float maxRadius; uniform float sampleStep;
+${field}
 ${colourSpace}
+vec3 readScene(vec2 screen){
+  vec3 colour=texture2D(scene,clamp((screen-sourceRectangle.xy)/sourceRectangle.zw,vec2(0.),vec2(1.))).rgb;
+#ifdef LINEAR_BLUR
+  return colour;
+#else
+  return linearColour(colour);
+#endif
+}
 void main(){
-  vec3 colour=vec3(0.); float total=0.;
-  // Dense texel-spaced taps: expanding the kernel never leaves gaps in the source.
-  for(int i=-8;i<=8;i++){
+  vec2 screen=rectangle.xy+uv*rectangle.zw;
+  float sigma=maxRadius*proximity(screen)*blurProgress;
+  if(sigma<.05){
+#ifdef LINEAR_BLUR
+    gl_FragColor=vec4(readScene(screen),1.);
+#else
+    gl_FragColor=vec4(displayColour(readScene(screen)),1.);
+#endif
+    return;
+  }
+  vec3 colour=readScene(screen); float total=1.;
+  // Gaussian weights use a recurrence: only one exponential per output pixel.
+  float factor=exp(-.5*sampleStep*sampleStep/(sigma*sigma));
+  float ratio=factor*factor, weight=1.;
+#ifdef LINEAR_BLUR
+  // Pair adjacent texel taps using hardware linear interpolation. The Gaussian
+  // weights and support remain identical to the dense kernel below.
+  for(int pair=0;pair<36;pair++){
+    float i=float(pair*2+1),offset=i*sampleStep;
+    if(offset>3.*sigma) break;
+    float first=weight*factor;factor*=ratio;
+    float second=first*factor;factor*=ratio;weight=second;
+    if(offset+sampleStep>3.*sigma)second=0.;
+    float combined=first+second;
+    float position=offset+sampleStep*second/combined;
+    vec2 delta=direction*position;
+    colour+=(readScene(screen+delta)+readScene(screen-delta))*combined;
+    total+=2.*combined;
+  }
+  gl_FragColor=vec4(colour/total,1.);
+#else
+  for(int i=1;i<=72;i++){
     float offset=float(i)*sampleStep;
-    float weight=exp(-.5*pow(offset/sigma,2.));
-    colour+=linearColour(texture2D(scene,clamp(uv+direction*offset/viewport,vec2(0.),vec2(1.))).rgb)*weight;
-    total+=weight;
+    if(offset>3.*sigma) break;
+    weight*=factor; factor*=ratio;
+    vec2 delta=direction*offset;
+    colour+=(readScene(screen+delta)+readScene(screen-delta))*weight;
+    total+=2.*weight;
   }
   gl_FragColor=vec4(displayColour(colour/total),1.);
+#endif
 }`;
-
-export const modalFragment = `precision highp float;varying vec2 uv;uniform sampler2D scene;uniform sampler2D blur1;uniform sampler2D blur2;uniform sampler2D blur3;uniform vec2 viewport;uniform vec4 rectangle;uniform float radius;uniform float bottomSquare;uniform vec4 modalRectangle; uniform vec4 blurRectangle; uniform float blurProgress; uniform float blurAxis;
+export const modalFragment = `precision highp float; varying vec2 uv;
+uniform sampler2D scene; uniform vec2 viewport; uniform vec4 rectangle;
+uniform float radius; uniform float bottomSquare; uniform vec4 modalRectangle;
+uniform vec4 blurRectangle; uniform vec4 sourceRectangle;
+uniform float blurProgress; uniform float blurAxis; uniform float maxRadius;
 ${field}
 ${colourSpace}
 ${squircle}
-vec3 progressiveScene(vec2 screen){
-  vec2 coord=clamp(screen/viewport,vec2(0.),vec2(1.));
-  float sigma=12.*proximity(screen)*blurProgress,v=sigma*sigma;
-  // Gaussian variances add. Blend neighboring densely convolved levels in linear light.
-  vec3 a,b;float t;
-  if(v<9.){a=linearColour(texture2D(scene,coord).rgb);b=linearColour(texture2D(blur1,coord).rgb);t=v/9.;}
-  else if(v<36.){a=linearColour(texture2D(blur1,coord).rgb);b=linearColour(texture2D(blur2,coord).rgb);t=(v-9.)/27.;}
-  else{a=linearColour(texture2D(blur2,coord).rgb);b=linearColour(texture2D(blur3,coord).rgb);t=clamp((v-36.)/108.,0.,1.);}
-  return mix(a,b,t);
-}
-void main(){vec2 size=rectangle.zw,p=vec2(uv.x,1.-uv.y)*size;
-    vec2 screen=rectangle.xy+p;
-    // The panel itself stays native, sharp, and above this one shader backdrop.
-    vec2 panelLocal=screen-(modalRectangle.xy+modalRectangle.zw*.5);
-    float r=min(radius,min(modalRectangle.z,modalRectangle.w)*.5);
-    float panelField=r>.001?squircleAxis(panelLocal.x,modalRectangle.z*.5,r,.5).x+squircleAxis(panelLocal.y,modalRectangle.w*.5,r,.5).x:2.;
-    bool panelInside=panelField<1.;
-    if(bottomSquare>.5 && panelLocal.y>=0.)
-      panelInside=abs(panelLocal.x)<modalRectangle.z*.5 && panelLocal.y<modalRectangle.w*.5;
-    if(panelInside) discard;
-    vec3 colour=displayColour(progressiveScene(screen)*(1.-blurProgress*(.18+.12*proximity(screen))));
-    gl_FragColor=vec4(colour,1.);return;
-}
-`;
+void main(){
+  vec2 screen=rectangle.xy+vec2(uv.x,1.-uv.y)*rectangle.zw;
+  float sigma=maxRadius*proximity(screen)*blurProgress;
+  if(sigma<=.001) discard;
+  vec2 panelLocal=screen-(modalRectangle.xy+modalRectangle.zw*.5);
+  float r=min(radius,min(modalRectangle.z,modalRectangle.w)*.5);
+  float panelField=r>.001?squircleAxis(panelLocal.x,modalRectangle.z*.5,r,.5).x+squircleAxis(panelLocal.y,modalRectangle.w*.5,r,.5).x:2.;
+  bool panelInside=panelField<1.;
+  if(bottomSquare>.5 && panelLocal.y>=0.) panelInside=abs(panelLocal.x)<modalRectangle.z*.5 && panelLocal.y<modalRectangle.w*.5;
+  if(panelInside) discard;
+  vec2 coord=clamp((screen-sourceRectangle.xy)/sourceRectangle.zw,vec2(0.),vec2(1.));
+  vec3 colour=texture2D(scene,coord).rgb;
+#ifndef LINEAR_BLUR
+  colour=linearColour(colour);
+#endif
+  colour*=1.-blurProgress*.30*proximity(screen);
+  // Coverage only antialiases the zero-radius boundary; the kernel itself changes per pixel.
+  gl_FragColor=vec4(displayColour(colour),smoothstep(0.,.5,sigma));
+}`;

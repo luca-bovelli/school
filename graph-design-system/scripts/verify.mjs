@@ -12,6 +12,8 @@ for (const script of [
   "verify-webkit.mjs",
   ["verify-overlays.mjs", "chromium"],
   ["verify-overlays.mjs", "webkit"],
+  ["verify-safari-regressions.mjs", "chromium"],
+  ["verify-safari-regressions.mjs", "webkit"],
   ["verify-context-recovery.mjs", "chromium"],
   ["verify-context-recovery.mjs", "webkit"],
 ]) {

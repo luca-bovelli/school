@@ -77,8 +77,9 @@ export function attachSquircleShapes(root: HTMLElement) {
     entry.key = key;
     const path = polygon(width, height, corners);
     host.style.setProperty("--squircle-path", path);
-    // A modal's full-viewport backdrop must remain outside its shaped native surface.
-    if (!host.matches(".notebook-sheet")) host.style.clipPath = path;
+    // Surface containers share their silhouette with a child, leaving shadows and backdrops unmasked.
+    if (!host.hasAttribute("data-squircle-container"))
+      host.style.clipPath = path;
     host.dataset.squircle = "true";
     for (const pseudo of ["before", "after"]) {
       const ps = getComputedStyle(host, "::" + pseudo);

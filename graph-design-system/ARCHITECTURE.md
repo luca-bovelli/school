@@ -21,7 +21,11 @@ Tiptap JSON → validated typed spatial state → commands/engine → native SVG
 
 Commands validate complete changes before history/persistence commit and roll back invalid changes. Limits apply consistently to imports and supported edits. Derived engine caches are pruned on deletion. Hierarchy queries use an index rebuilt on model changes; imperative geometry writes do not create React renders every frame.
 
-Overlay requests have their own presentation state. The canvas subscription excludes panel requests and toasts, so opening a dialog does not remeasure note text. The modal renderer receives a fixed final blur field and independent moving surface rectangle/progress. It never owns graph layout or camera state. Canvas containers use non-scrolling clipping so native focus restoration cannot shift their contents during toolbar animations.
+Overlay requests have their own presentation state. The canvas subscription excludes panel requests and toasts, so opening a dialog does not remeasure note text. The modal renderer receives a fixed final blur field and independent moving surface rectangle/progress. It never owns graph layout or camera state. Dialogs declare `data-squircle-container` so the shape binder publishes their silhouette to the surface child without clipping full-screen pixels or shadows. Controls anchor to the dynamic browser viewport while the graph retains its stable large viewport; keyboard offsets apply only to panel content padding. Toolbar visibility remains suppressed until the sheet has fully closed. Canvas containers use non-scrolling clipping so native focus restoration cannot shift their contents during toolbar animations.
+
+## History
+
+Undo/redo currently belongs to the controller and records command snapshots. Tiptap JSON and the registered schema do not instantiate a Tiptap editor or its history plugin. For future rich text, the intended boundary is a single Tiptap/ProseMirror document state with user edits dispatched as transactions: one committed drag is one history event, while simulation frames and transient UI state stay outside history. The spatial model remains a derived index rather than a competing document/history authority. See the [Tiptap UndoRedo extension](https://tiptap.dev/docs/editor/extensions/functionality/undo-redo).
 
 ## Reuse contract
 

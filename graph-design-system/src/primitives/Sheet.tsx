@@ -52,11 +52,10 @@ export function Sheet({
       finishClose();
       return;
     }
-    setPresence(false);
     setClosing(true);
     // Also complete when a browser suppresses animation events (e.g. a hidden tab).
     closeTimer.current = setTimeout(finishClose, 400);
-  }, [finishClose, setPresence]);
+  }, [finishClose]);
   useLayoutEffect(() => {
     const dialog = ref.current;
     setPresence(true);
@@ -111,6 +110,7 @@ export function Sheet({
       className={"ds-sheet" + (editor ? " editor-sheet" : "")}
       aria-label={title}
       tabIndex={-1}
+      data-squircle-container="true"
       onContextMenu={(e) => e.preventDefault()}
       onCancel={(e) => {
         e.preventDefault();

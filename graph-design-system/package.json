@@ -48,6 +48,8 @@
     "build:library": "node scripts/build-library.mjs",
     "prepack": "npm run build:library",
     "verify:document": "node scripts/verify-document.mjs",
+    "verify:safari-gallery": "node scripts/build-safari-gallery.mjs",
+    "verify:safari": "node scripts/verify-safari-regressions.mjs chromium && node scripts/verify-safari-regressions.mjs webkit",
     "verify:overlays": "node scripts/verify-overlays.mjs chromium && node scripts/verify-overlays.mjs webkit",
     "verify:library": "npm run build:library && node scripts/verify-library.mjs chromium && node scripts/verify-library.mjs webkit",
     "format": "prettier --write src scripts dev package.json tsconfig.json",

@@ -4,6 +4,14 @@
 
 The current editor is live at [luca-graph-notebook.netlify.app](https://luca-graph-notebook.netlify.app). Deploy ID: `6ac381a4dc0482648f2013be`. Production JS SHA-256: `8a1d05e15705331e68276b806c0c5642fa95a0b43fcfb731cfda39a3a273b28b`. Production CSS SHA-256: `591610422e07a392771278f9942f35a5a33a291d8174997c0c58c7ea1f78d5f0`. Published asset bytes and immutable caching were verified against the local tested build. Live Chromium and WebKit checks pass for create, Tiptap export, saved-document reload and neutral preferences focus. Development diagnostics are absent from production.
 
+## Safari toolbar and visible modal effects — 2026-10-05
+
+The preceding audit missed a stale `.notebook-sheet` exception after the reusable dialog adopted `.ds-sheet`. The shape binder clipped the full-screen progressive shader and panel shadow to the dialog boundary. Reading blur uniforms and activation flags did not establish visible output. The previous build now fails explicit pixel, viewport and keyboard regression checks.
+
+The corrected build uses an unclipped shape container, clips only the surface fill, anchors visible controls to `100dvh` rather than the canvas's `100lvh`, removes keyboard offsets from the toolbar, and explicitly hides it after its exit. The toolbar reappears only after the sheet closes. Neutral dialog focus has no container outline.
+
+`npm run verify:safari` checks Chromium and WebKit at desktop (1100×780), phone (390×844), and tablet (820×1180) sizes. It simulates a large canvas viewport 120px taller than the visible screen and changing keyboard/visualViewport geometry. Screenshot pixels measure progressive loss of fine detail near the panel, weaker blur farther away, and visible shadow outside its boundary. Canvas geometry and camera remain unchanged at 0/80/320ms. Before/after screenshots and reports are in `preview/qa/safari-regressions/`; this suite is part of CI. All 78 viewport/pixel regression checks pass across the two engines, alongside the full existing suite. The preceding build reproduces all three reported failures. Build and strict TypeScript pass. Run `npm run verify:safari-gallery` to open the [before/after catalogue](http://127.0.0.1:4178/qa/safari-regressions/index.html). These controlled browser checks do not establish physical iPhone/iPad Safari keyboard or browser-chrome behavior.
+
 ## Tiptap model, reusable UI and modal isolation — 2026-10-05
 
 - Strict TypeScript, formatting and ESM/declaration builds pass.

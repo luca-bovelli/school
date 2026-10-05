@@ -21,7 +21,7 @@ Tiptap JSON → validated typed spatial state → commands/engine → native SVG
 
 Commands validate complete changes before history/persistence commit and roll back invalid changes. Limits apply consistently to imports and supported edits. Derived engine caches are pruned on deletion. Hierarchy queries use an index rebuilt on model changes; imperative geometry writes do not create React renders every frame.
 
-Overlay requests have their own presentation state. The canvas subscription excludes panel requests and toasts, so opening a dialog does not remeasure note text. The modal renderer receives a fixed final blur field and independent moving surface rectangle/progress. It never owns graph layout or camera state.
+Overlay requests have their own presentation state. The canvas subscription excludes panel requests and toasts, so opening a dialog does not remeasure note text. The modal renderer receives a fixed final blur field and independent moving surface rectangle/progress. It never owns graph layout or camera state. Canvas containers use non-scrolling clipping so native focus restoration cannot shift their contents during toolbar animations.
 
 ## Reuse contract
 

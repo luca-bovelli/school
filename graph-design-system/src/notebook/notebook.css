@@ -7,7 +7,8 @@
 .notebook-app {
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  /* A clipped canvas must not scroll when the browser restores focus. */
+  overflow: clip;
   isolation: isolate;
   background: #000;
   color: var(--primary);
@@ -19,7 +20,7 @@
 .graph-canvas {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;

@@ -103,6 +103,7 @@ try {
       ids,
       distinct: new Set(ids).size,
       sizes: window.instances.map((c) => [c.width, c.height]),
+      cameras: window.instances.map((c) => ({ ...c.camera })),
       contexts: apps.map(
         (app) => app.querySelectorAll("[data-refracted]").length,
       ),
@@ -206,6 +207,25 @@ try {
   await page.evaluate(() => window.instances[0].show(null));
   await page.waitForTimeout(450);
   assert.deepEqual(errors, []);
+  assert.deepEqual(
+    await page
+      .locator(".notebook-app")
+      .evaluateAll((apps) =>
+        apps.map((app) => [app.scrollLeft, app.scrollTop]),
+      ),
+    [
+      [0, 0],
+      [0, 0],
+    ],
+    "Toolbar focus must never scroll an embedded canvas",
+  );
+  assert.deepEqual(
+    await page.evaluate(() => window.instances.map((c) => c.camera)),
+    result.cameras,
+  );
+  console.log(
+    "PASS Opening and closing sheets never scroll or move either embedded canvas",
+  );
   await captureFrame(page, {
     path: path.join(
       out,

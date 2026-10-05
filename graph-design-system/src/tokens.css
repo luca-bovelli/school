@@ -1,3 +1,4 @@
+@import "./design/geometry.css";
 /* Values: Apple HIG Color specifications, retrieved 2026-10-04. See APPLE-COLORS.md. */
 /* Graph Notes — dark theme. Scope to html so body portals inherit it. */
 :root,
@@ -6,11 +7,6 @@
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial,
     sans-serif;
-  --radius-control: 20px;
-  --radius-cell: 16px;
-  --radius-node: 18px;
-  --control-cell: 44px;
-  --control-padding: 2px;
   --canvas: #000000;
   --surface: #1c1c1e;
   --surface-raised: #2c2c2e;

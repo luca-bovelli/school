@@ -260,7 +260,7 @@ try {
   await screenshot(page, "node-menu");
   await page.evaluate(() => window.notebookDebug.show({ kind: "editor" }));
   await page.waitForFunction(() =>
-    document.querySelector(".notebook-sheet[open][data-progressive-blur=true]"),
+    document.querySelector(".ds-sheet[open][data-progressive-blur=true]"),
   );
   await page.waitForFunction(() =>
     document.querySelector(".sheet-header [data-refracted=true]"),
@@ -319,7 +319,7 @@ try {
   await screenshot(mobile, "phone");
   await mobile.evaluate(() => window.notebookDebug.show({ kind: "editor" }));
   await mobile.waitForFunction(() =>
-    document.querySelector(".notebook-sheet[open][data-progressive-blur=true]"),
+    document.querySelector(".ds-sheet[open][data-progressive-blur=true]"),
   );
   await screenshot(mobile, "phone-add-node");
   check(

@@ -14,3 +14,8 @@ preview/
 /tokens.css
 /tokens.json
 
+
+lib/
+qa/*.log
+*.tgz
+

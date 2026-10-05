@@ -1,0 +1,10 @@
+{
+  "cell": 44,
+  "shellInset": 2,
+  "hoverInset": 6,
+  "radius": 20,
+  "cellRadius": 16,
+  "nodeRadius": 18,
+  "icon": 20,
+  "hullPadding": 12
+}

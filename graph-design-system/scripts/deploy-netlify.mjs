@@ -63,7 +63,17 @@ else {
   );
   console.log("Created Netlify project: " + site.name);
 }
-const names = ["index.html", "_headers"];
+async function files(dir, prefix = "") {
+  const names = [];
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    const relative = prefix + entry.name;
+    if (entry.isDirectory())
+      names.push(...(await files(path.join(dir, entry.name), relative + "/")));
+    else names.push(relative);
+  }
+  return names;
+}
+const names = await files(path.join(root, "dist"));
 const contents = new Map(
   await Promise.all(
     names.map(async (name) => [
@@ -84,7 +94,7 @@ let deploy = await api("sites/" + site.id + "/deploys", {
   body: JSON.stringify({
     files: digests,
     draft: false,
-    title: "44px glass and nested group drag fixes",
+    title: "Tiptap graph document, modular UI and coordinated modal effects",
   }),
 });
 for (const [name, bytes] of contents) {
@@ -114,6 +124,14 @@ const result = {
     .createHash("sha256")
     .update(contents.get("index.html"))
     .digest("hex"),
+  assets: Object.fromEntries(
+    [...contents]
+      .filter(([name]) => name.startsWith("assets/"))
+      .map(([name, bytes]) => [
+        name,
+        crypto.createHash("sha256").update(bytes).digest("hex"),
+      ]),
+  ),
   deployedAt: new Date().toISOString(),
 };
 await fs.writeFile(

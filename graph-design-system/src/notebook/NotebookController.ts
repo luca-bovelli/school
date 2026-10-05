@@ -1,33 +1,36 @@
 import {
-  Geometry as G,
-  GraphEngine,
-  Curves,
-  type Curve,
-} from "./graph-core.js";
-import {
-  spacedCurve,
-  roundedBracket,
-  objectClearance,
-  CONNECTION_GAP,
-} from "./visualGeometry";
+  assertGraphState,
+  DOCUMENT_LIMITS,
+  parseGraphDocument,
+  setNoteText,
+  toGraphDocument,
+} from "./document";
+import { Curves, Geometry as G, type Curve } from "./graph-core.js";
+import { GROUP_PREVIEW_MS, NotebookEngine } from "./NotebookEngine";
 import { NotebookModel as Model } from "./notebookModel";
-import { NotebookEngine, GROUP_PREVIEW_MS } from "./NotebookEngine";
+import { PerformanceRecorder } from "./performance";
 import type {
   Camera,
   Gesture,
-  GraphDocument,
+  GraphState,
   Hit,
   Point,
   Request,
   TouchPoint,
 } from "./types";
+import {
+  CONNECTION_GAP,
+  objectClearance,
+  roundedBracket,
+  spacedCurve,
+} from "./visualGeometry";
 
 interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 export class NotebookController {
-  document: GraphDocument;
+  document: GraphState;
   engine: NotebookEngine;
   camera: Camera = { x: 0, y: 0, z: 1 };
   width = 1000;
@@ -36,8 +39,8 @@ export class NotebookController {
   /** Presentation-only feedback; never changes geometry used by physics or grouping. */
   visualScales = new Map<string, number>();
   edges: string[] = [];
-  undoStack: GraphDocument[] = [];
-  redoStack: GraphDocument[] = [];
+  undoStack: GraphState[] = [];
+  redoStack: GraphState[] = [];
   request: Request = null;
   message = "";
   messageUndo = false;
@@ -59,7 +62,16 @@ export class NotebookController {
   private frameRemainder = 0;
   private lastTap: { id: string; time: number } | null = null;
   private storage: StorageLike | null;
-  constructor(storage?: StorageLike | null) {
+  private storageKey: string;
+  private savedText = "";
+  documentRevision = 0;
+  readonly profiler: PerformanceRecorder;
+  constructor(
+    storage?: StorageLike | null,
+    options: { storageKey?: string; profiler?: PerformanceRecorder } = {},
+  ) {
+    this.profiler = options.profiler || new PerformanceRecorder();
+    this.storageKey = options.storageKey || "graph-notebook-v2";
     this.storage =
       storage === undefined
         ? (() => {
@@ -74,10 +86,14 @@ export class NotebookController {
     this.document = Model.sample();
     this.document.edges.e1.source = "g1";
     try {
-      const raw = this.storage?.getItem("graph-notebook-v1");
+      const raw =
+        this.storage?.getItem(this.storageKey) ||
+        (options.storageKey
+          ? null
+          : this.storage?.getItem("graph-notebook-v1"));
       if (raw)
         try {
-          this.document = Model.validate(JSON.parse(raw));
+          this.document = parseGraphDocument(raw);
         } catch (error) {
           this.rejectedSave = { text: raw, error: (error as Error).message };
         }
@@ -91,6 +107,18 @@ export class NotebookController {
     return () => this.listeners.delete(fn);
   };
   getSnapshot = () => this.revision;
+  /** Overlay requests and messages do not cause canvas layout or text measurement. */
+  getCanvasSnapshot = () =>
+    [
+      this.documentRevision,
+      this.selected.join(","),
+      this.edges.join(","),
+      this.dragging,
+      this.spaceHeld,
+      this.connectionSource,
+      this.gesture?.kind,
+      this.gesture?.held,
+    ].join(":");
   publish() {
     this.revision++;
     this.listeners.forEach((fn) => fn());
@@ -104,7 +132,13 @@ export class NotebookController {
   save() {
     if (this.rejectedSave || this.gesture?.kind === "drag") return;
     try {
-      this.storage?.setItem("graph-notebook-v1", JSON.stringify(this.document));
+      const text = this.profiler.measure("persistence.serialize", () =>
+        JSON.stringify(toGraphDocument(this.document)),
+      );
+      if (text !== this.savedText) {
+        this.storage?.setItem(this.storageKey, text);
+        this.savedText = text;
+      }
       this.savingAvailable = !!this.storage;
     } catch {
       this.savingAvailable = false;
@@ -131,7 +165,7 @@ export class NotebookController {
   snapshot() {
     return Model.clone(this.document);
   }
-  remember(before: GraphDocument) {
+  remember(before: GraphState) {
     if (JSON.stringify(before) === JSON.stringify(this.document)) return;
     this.undoStack.push(before);
     if (this.undoStack.length > 60) this.undoStack.shift();
@@ -142,14 +176,18 @@ export class NotebookController {
     const before = this.snapshot();
     try {
       change();
+      assertGraphState(this.document);
+      this.documentRevision++;
       this.engine.rebuild();
       this.remember(before);
       this.sanitize();
       this.publish();
+      return true;
     } catch (error) {
       this.document = before;
       this.engine.reset(before);
       this.toast((error as Error).message);
+      return false;
     }
   }
   sanitize() {
@@ -158,8 +196,9 @@ export class NotebookController {
     for (const id of this.paths.keys())
       if (!this.document.edges[id]) this.paths.delete(id);
   }
-  restore(next: GraphDocument) {
+  restore(next: GraphState) {
     this.document = Model.clone(next);
+    this.documentRevision++;
     this.engine.reset(this.document);
     this.selected = [];
     this.edges = [];
@@ -345,21 +384,24 @@ export class NotebookController {
   ) {
     let id = "";
     const p = point || this.toWorld([this.width / 2, this.height / 2]);
-    this.command(() => {
-      id = Model.id(this.document, "n");
-      const container = parent === undefined ? this.containerAt(p) : parent;
-      this.document.objects[id] = {
-        type: "node",
-        parent: container,
-        label: title.trim() || "Untitled",
-        content,
-      };
-      this.document.layout.positions[id] = container
-        ? G.sub(p, Model.world(this.document, container))
-        : (p.slice() as Point);
-      if (source && Model.canConnect(this.document, source, id))
-        this.addEdge(source, id);
-    });
+    if (
+      !this.command(() => {
+        id = Model.id(this.document, "n");
+        const container = parent === undefined ? this.containerAt(p) : parent;
+        this.document.objects[id] = {
+          type: "node",
+          parent: container,
+          label: title.trim() || "Untitled",
+          content,
+        };
+        this.document.layout.positions[id] = container
+          ? G.sub(p, Model.world(this.document, container))
+          : (p.slice() as Point);
+        if (source && Model.canConnect(this.document, source, id))
+          this.addEdge(source, id);
+      })
+    )
+      return "";
     this.request = null;
     this.select([id]);
     return id;
@@ -373,7 +415,18 @@ export class NotebookController {
     source?: string,
   ) {
     if (!id && !title.trim() && !content.trim()) return undefined;
+    if (title.length > 300 || content.length > DOCUMENT_LIMITS.text) {
+      this.toast("A title or note exceeds the document limit.");
+      return id;
+    }
+    const before = this.snapshot();
     if (!id) {
+      if (
+        Object.keys(this.document.objects).length >= DOCUMENT_LIMITS.objects
+      ) {
+        this.toast("A graph supports up to 500 objects.");
+        return undefined;
+      }
       id = Model.id(this.document, "n");
       const world = point || this.toWorld([this.width / 2, this.height / 2]),
         container = parent === undefined ? this.containerAt(world) : parent;
@@ -397,14 +450,22 @@ export class NotebookController {
       )
         return id;
       object.label = title.trim() || "Untitled";
-      object.content = content;
+      setNoteText(object, content);
     }
+    try {
+      assertGraphState(this.document);
+    } catch (error) {
+      this.document = before;
+      this.engine.reset(before);
+      this.toast((error as Error).message);
+      return before.objects[id] ? id : undefined;
+    }
+    this.documentRevision++;
     this.engine.rebuild();
-    this.save();
     this.publish();
     return id;
   }
-  finishNoteDraft(before: GraphDocument, id?: string, discardEmpty = false) {
+  finishNoteDraft(before: GraphState, id?: string, discardEmpty = false) {
     if (id && discardEmpty) {
       Model.remove(this.document, [id], []);
       this.engine.rebuild();
@@ -421,7 +482,7 @@ export class NotebookController {
     if (object.label !== title.trim() || object.content !== content)
       this.command(() => {
         object.label = title.trim() || "Untitled";
-        object.content = content;
+        setNoteText(object, content);
       });
     this.request = null;
     this.publish();
@@ -452,9 +513,12 @@ export class NotebookController {
       return false;
     }
     let id = "";
-    this.command(() => {
-      id = this.addEdge(source, target);
-    });
+    if (
+      !this.command(() => {
+        id = this.addEdge(source, target);
+      })
+    )
+      return false;
     this.request = null;
     this.select([], [id]);
     return true;
@@ -470,9 +534,12 @@ export class NotebookController {
   group() {
     if (!this.selected.length) return;
     let id: string | null = null;
-    this.command(() => {
-      id = Model.group(this.document, this.selected);
-    });
+    if (
+      !this.command(() => {
+        id = Model.group(this.document, this.selected);
+      })
+    )
+      return;
     if (id) {
       this.select([id]);
       this.show({ kind: "rename", id });
@@ -555,9 +622,12 @@ export class NotebookController {
   duplicate() {
     if (!this.selected.length) return;
     let ids: string[] = [];
-    this.command(() => {
-      ids = this.duplicateData(this.selected);
-    });
+    if (
+      !this.command(() => {
+        ids = this.duplicateData(this.selected);
+      })
+    )
+      return;
     this.select(ids);
   }
   nudge(x: number, y: number) {
@@ -574,7 +644,7 @@ export class NotebookController {
   }
   importJSON(text: string) {
     try {
-      const next = Model.validate(JSON.parse(text)),
+      const next = parseGraphDocument(text),
         before = this.snapshot();
       this.rejectedSave = null;
       this.restore(next);
@@ -590,13 +660,17 @@ export class NotebookController {
   clear() {
     const before = this.snapshot();
     this.rejectedSave = null;
-    this.restore(Model.empty());
+    const next = Model.clone(this.document);
+    next.objects = {};
+    next.edges = {};
+    next.layout.positions = {};
+    this.restore(next);
     this.remember(before);
     this.fit();
     this.toast("Canvas cleared", true);
   }
   exportJSON() {
-    return JSON.stringify(this.document, null, 2) + "\n";
+    return JSON.stringify(toGraphDocument(this.document), null, 2) + "\n";
   }
   selectionDocument() {
     const roots = this.selected,
@@ -623,7 +697,7 @@ export class NotebookController {
     if (!this.selected.length) return;
     const ids = this.selected.slice(),
       edges = this.edges.slice(),
-      text = JSON.stringify(this.selectionDocument());
+      text = JSON.stringify(toGraphDocument(this.selectionDocument()));
     try {
       await navigator.clipboard.writeText(text);
       if (cut) {
@@ -644,9 +718,7 @@ export class NotebookController {
   }
   async paste() {
     try {
-      const source = Model.validate(
-        JSON.parse(await navigator.clipboard.readText()),
-      );
+      const source = parseGraphDocument(await navigator.clipboard.readText());
       const all = Object.keys(source.objects),
         map = new Map<string, string>();
       const center = G.mul(
@@ -657,39 +729,42 @@ export class NotebookController {
         1 / (Model.children(source, null).length || 1),
       );
       const offset = G.sub(this.toWorld(this.lastPoint), center);
-      this.command(() => {
-        all.forEach((id) => {
-          const next = Model.id(
-            this.document,
-            source.objects[id].type === "node" ? "n" : "g",
-          );
-          map.set(id, next);
-          this.document.objects[next] = { ...source.objects[id] };
-          this.document.layout.positions[next] = source.layout.positions[
-            id
-          ].slice() as Point;
-        });
-        all.forEach((id) => {
-          const o = source.objects[id],
-            next = map.get(id)!;
-          this.document.objects[next].parent = o.parent
-            ? map.get(o.parent)!
-            : null;
-          if (!o.parent)
-            this.document.layout.positions[next] = G.add(
-              source.layout.positions[id],
-              offset,
+      if (
+        !this.command(() => {
+          all.forEach((id) => {
+            const next = Model.id(
+              this.document,
+              source.objects[id].type === "node" ? "n" : "g",
             );
-        });
-        Object.values(source.edges).forEach((e) => {
-          const id = Model.id(this.document, "e");
-          this.document.edges[id] = {
-            ...e,
-            source: map.get(e.source)!,
-            target: map.get(e.target)!,
-          };
-        });
-      });
+            map.set(id, next);
+            this.document.objects[next] = { ...source.objects[id] };
+            this.document.layout.positions[next] = source.layout.positions[
+              id
+            ].slice() as Point;
+          });
+          all.forEach((id) => {
+            const o = source.objects[id],
+              next = map.get(id)!;
+            this.document.objects[next].parent = o.parent
+              ? map.get(o.parent)!
+              : null;
+            if (!o.parent)
+              this.document.layout.positions[next] = G.add(
+                source.layout.positions[id],
+                offset,
+              );
+          });
+          Object.values(source.edges).forEach((e) => {
+            const id = Model.id(this.document, "e");
+            this.document.edges[id] = {
+              ...e,
+              source: map.get(e.source)!,
+              target: map.get(e.target)!,
+            };
+          });
+        })
+      )
+        return;
       this.select(Model.children(source, null).map((id) => map.get(id)!));
       this.toast("Pasted selection");
     } catch {
@@ -1212,7 +1287,7 @@ export class NotebookController {
     }
     this.frameRemainder = Math.min(0.05, this.frameRemainder + dt);
     while (this.frameRemainder >= 1 / 120) {
-      this.engine.step();
+      this.profiler.measure("physics.step", () => this.engine.step());
       this.frameRemainder -= 1 / 120;
     }
     this.engine.rebuild();
@@ -1221,6 +1296,7 @@ export class NotebookController {
       this.engine.rebuild();
       this.previewDrop(g);
     }
+    const routingStart = this.profiler.enabled ? performance.now() : 0;
     Curves.sync(this.engine, dt * 4);
     for (const brackets of this.engine.brackets.values())
       for (const bracket of brackets)
@@ -1234,5 +1310,7 @@ export class NotebookController {
           target: objectClearance(this.engine, this.document.edges[id].target),
         }),
       );
+    if (this.profiler.enabled)
+      this.profiler.record("routing", performance.now() - routingStart);
   }
 }

@@ -1,3 +1,4 @@
+import geometry from "./geometry.json";
 /**
  * Spatial design tokens.
  *
@@ -9,7 +10,7 @@ export const dimensionGrid = {
   unit: 4,
   hairline: 1,
   optical: 2,
-} as const
+} as const;
 
 export const heights = {
   /** Grabber thickness. */
@@ -17,16 +18,16 @@ export const heights = {
   /** Icons and small elements. */
   sm: 20,
   /** Context-menu rows and compact items. */
-  md: 44,
+  md: geometry.cell,
   /** Buttons and toolbar items. */
-  lg: 44,
+  lg: geometry.cell,
   /** Compact containers. */
   xl: 56,
   /** Input bar. */
   xxl: 56,
   /** Recording button and workspace chrome. */
   xxxl: 80,
-} as const
+} as const;
 
 export const radii = {
   /** Subtle rounding. */
@@ -41,7 +42,7 @@ export const radii = {
   xl: 20,
   /** Perfect circle. */
   full: 9999,
-} as const
+} as const;
 
 export const spacing = {
   /** Tight internal padding. */
@@ -58,7 +59,7 @@ export const spacing = {
   xxl: 40,
   /** Curriculum scroll inset. */
   xxxl: 52,
-} as const
+} as const;
 
 export const widths = {
   /** Curriculum and chat side panels. */
@@ -67,39 +68,32 @@ export const widths = {
   tabBar: 200,
   /** Grabber handle. */
   grabber: 52,
-} as const
+} as const;
 
 export const sizes = {
   /** Standard icon size. */
-  icon: 22,
+  icon: geometry.icon,
   /** Status dot. */
   dot: 8,
-} as const
+} as const;
 
 export const shadows = {
-  glass: 'var(--glass-shadow)',
-  elevated: 'var(--glass-shadow)',
-} as const
+  glass: "var(--glass-shadow)",
+  elevated: "var(--glass-shadow)",
+} as const;
 
 export const separators = {
   divider: {
-    borderColor: 'var(--separator)',
-    borderWidth: '1px',
-    borderStyle: 'solid' as const,
+    borderColor: "var(--separator)",
+    borderWidth: "1px",
+    borderStyle: "solid" as const,
   },
   activeBorder: {
-    borderColor: 'var(--accent)',
-    borderWidth: '0px 0px 0px 8px',
-    borderStyle: 'solid' as const,
+    borderColor: "var(--accent)",
+    borderWidth: "0px 0px 0px 8px",
+    borderStyle: "solid" as const,
   },
-} as const
+} as const;
 
 /** Shared shell, cell and graph-node geometry. */
-export const controlGeometry = {
-  cell: 44,
-  shellInset: 2,
-  hoverInset: 6,
-  radius: 20,
-  cellRadius: 16,
-  nodeRadius: 18,
-} as const
+export const controlGeometry = Object.freeze(geometry);

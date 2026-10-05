@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Graph Notes performance lab</title
+  ><style>
+    html,
+    body {
+      margin: 0;
+      background: #111;
+      color: #eee;
+      font: 14px system-ui;
+    }
+    body {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      height: 100dvh;
+    }
+    aside {
+      padding: 20px;
+      overflow: auto;
+    }
+    iframe {
+      border: 0;
+      width: 100%;
+      height: 100%;
+    }
+    label {
+      display: block;
+      margin: 16px 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      padding: 8px;
+      color: inherit;
+      background: #292929;
+      border: 1px solid #555;
+      border-radius: 8px;
+    }
+    button {
+      cursor: pointer;
+    }
+    pre {
+      white-space: pre-wrap;
+      font-size: 12px;
+    }
+    h1 {
+      font-size: 20px;
+    }
+    p {
+      color: #aaa;
+      line-height: 1.45;
+    }
+    @media (max-width: 700px) {
+      body {
+        grid-template-columns: 1fr;
+        grid-template-rows: 300px 1fr;
+      }
+      aside {
+        padding: 12px;
+      }
+      h1 {
+        margin: 0;
+      }
+    }
+  </style>
+  <aside>
+    <h1>Performance lab</h1>
+    <p>
+      Run on the device you want to measure. Keep the tab visible. CPU timings
+      do not measure GPU execution.
+    </p>
+    <label
+      >Objects
+      <select id="count">
+        <option>5</option>
+        <option selected>50</option>
+        <option>150</option>
+        <option>300</option>
+        <option>500</option>
+      </select></label
+    >
+    <label><input id="nested" type="checkbox" /> Nested groups</label
+    ><label
+      >Edges per note
+      <select id="degree">
+        <option>0</option>
+        <option selected>1</option>
+        <option>3</option>
+        <option>8</option>
+      </select></label
+    >
+    <label><input id="glass" type="checkbox" checked /> Glass enabled</label
+    ><label
+      ><input id="modal" type="checkbox" /> Open modal during sample</label
+    >
+    <button id="run" disabled>Run 6 second sample</button>
+    <button id="download" disabled>Download report</button>
+    <pre id="report">Loading editor…</pre>
+  </aside>
+  <iframe id="editor" title="Benchmark editor" src="/?profile=1"></iframe>
+  <script type="module">
+    const frame = document.querySelector("#editor"),
+      output = document.querySelector("#report"),
+      run = document.querySelector("#run");
+    let latest, startup;
+    frame.addEventListener("load", async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      startup = frame.contentWindow.notebookDebug?.profiler.stop();
+      run.disabled = false;
+      output.textContent =
+        "Ready. Loading and shader initialization are recorded separately from the sample.";
+    });
+    run.onclick = async () => {
+      run.disabled = true;
+      const win = frame.contentWindow,
+        c = win.notebookDebug;
+      if (!c) {
+        output.textContent =
+          "Use the development preview; production builds omit the diagnostic API.";
+        run.disabled = false;
+        return;
+      }
+      const total = +document.querySelector("#count").value,
+        nested = document.querySelector("#nested").checked,
+        degree = +document.querySelector("#degree").value,
+        glass = document.querySelector("#glass").checked,
+        modal = document.querySelector("#modal").checked;
+      const groupCount = nested ? Math.min(5, Math.floor(total / 5)) : 0,
+        objects = {},
+        positions = {},
+        edges = {};
+      for (let i = 0; i < groupCount; i++) {
+        objects["g" + i] = {
+          type: "group",
+          parent: i ? "g" + (i - 1) : null,
+          label: "Level " + i,
+        };
+        positions["g" + i] = i ? [20, 20] : [0, 0];
+      }
+      const leaves = total - groupCount;
+      for (let i = 0; i < leaves; i++) {
+        objects["n" + i] = {
+          type: "node",
+          parent: nested ? "g" + (i % groupCount) : null,
+          label: "Note " + i,
+          content: "A reproducible benchmark fixture.",
+        };
+        positions["n" + i] = [(i % 10) * 180, Math.floor(i / 10) * 100];
+      }
+      let edgeId = 0;
+      for (let i = 0; i < leaves; i++)
+        for (let j = 1; j <= degree && j < leaves; j++)
+          if (edgeId < 2000)
+            edges["e" + edgeId++] = {
+              source: "n" + i,
+              target: "n" + ((i + j) % leaves),
+              label: "",
+            };
+      const doc = {
+        schemaVersion: 1,
+        objects,
+        edges,
+        layout: { positions },
+        settings: c.document.settings,
+      };
+      c.importJSON(JSON.stringify(doc));
+      c.show(null);
+      win.document.querySelector(".notebook-app").dataset.transparency = glass
+        ? "normal"
+        : "reduce";
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      c.profiler.start();
+      if (modal) c.show({ kind: "file" });
+      const start = win.performance.now();
+      output.textContent = "Measuring…";
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      const elapsed = win.performance.now() - start,
+        metrics = c.profiler.stop(),
+        frames = metrics["frame.interval"];
+      const nav = win.performance.getEntriesByType("navigation")[0];
+      latest = {
+        recordedAt: new Date().toISOString(),
+        userAgent: win.navigator.userAgent,
+        viewport: {
+          width: c.width,
+          height: c.height,
+          dpr: win.devicePixelRatio,
+        },
+        fixture: {
+          objects: total,
+          groups: groupCount,
+          edges: edgeId,
+          glass,
+          modal,
+        },
+        elapsedMs: elapsed,
+        estimatedFPS: frames ? 1000 / frames.mean : null,
+        startup,
+        navigation: nav?.toJSON(),
+        heap: win.performance.memory
+          ? {
+              usedBytes: win.performance.memory.usedJSHeapSize,
+              totalBytes: win.performance.memory.totalJSHeapSize,
+            }
+          : null,
+        metrics,
+        limitations: [
+          "CPU submission timings include driver work; they are not GPU execution timings.",
+          "JS heap excludes GPU allocations.",
+          "Frame intervals are sampled by requestAnimationFrame, not native presentation timestamps.",
+        ],
+      };
+      output.textContent = JSON.stringify(latest, null, 2);
+      document.querySelector("#download").disabled = false;
+      run.disabled = false;
+    };
+    document.querySelector("#download").onclick = () => {
+      const url = URL.createObjectURL(
+          new Blob([JSON.stringify(latest, null, 2)], {
+            type: "application/json",
+          }),
+        ),
+        a = document.createElement("a");
+      a.href = url;
+      a.download = "graph-performance.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+  </script>
+</html>

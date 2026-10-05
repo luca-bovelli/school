@@ -5,34 +5,33 @@
  *   import { colors, materials, textStyles, radii, heights, spacing } from '@/design'
  */
 
-export { colors } from './colors'
-export type { ColorKey } from './colors'
+export { colors } from "./colors";
+export type { ColorKey } from "./colors";
 
-export { materials } from './materials'
-export type { MaterialKey } from './materials'
+export { materials } from "./materials";
+export type { MaterialKey } from "./materials";
 
-export { textStyles } from './typography'
-export type { TextStyleKey } from './typography'
+export { textStyles } from "./typography";
+export type { TextStyleKey } from "./typography";
 
 export {
-  dimensionGrid,
   controlGeometry,
-  radii,
+  dimensionGrid,
   heights,
-  widths,
+  radii,
+  separators,
+  shadows,
   sizes,
   spacing,
-  shadows,
-  separators,
-} from './spatial'
+  widths,
+} from "./spatial";
 
 export {
-  workspaceSpring,
-  liftSpring,
-  standardEase,
   fadeTransition,
-  microTransition,
-  menuTransition,
+  liftSpring,
   menuInitialScale,
-} from './motion'
-
+  menuTransition,
+  microTransition,
+  standardEase,
+  workspaceSpring,
+} from "./motion";

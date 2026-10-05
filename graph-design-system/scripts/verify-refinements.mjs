@@ -101,7 +101,7 @@ for (const [engineName, engine] of [
       const capture = async (state) => {
         await page.waitForTimeout(280);
         await page.waitForFunction(() =>
-          [...document.querySelectorAll(".notebook-sheet[open]")].every((e) =>
+          [...document.querySelectorAll(".ds-sheet[open]")].every((e) =>
             e.getAnimations().every((a) => a.playState === "finished"),
           ),
         );
@@ -123,7 +123,7 @@ for (const [engineName, engine] of [
             return { x: r.x, y: r.y, width: r.width, height: r.height };
           };
           return {
-            sheet: rectangle(".notebook-sheet[open]"),
+            sheet: rectangle(".ds-sheet[open]"),
             menu: rectangle(".notebook-menu"),
             bar: rectangle(".notebook-toolbar"),
             previewMs: window.notebookDebug.groupPreviewMs,
@@ -293,9 +293,9 @@ for (const [engineName, engine] of [
       );
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "New note", exact: true }).click();
-      await page.waitForSelector(".notebook-sheet[data-progressive-blur=true]");
+      await page.waitForSelector(".ds-sheet[data-progressive-blur=true]");
       await capture("new-note-progressive");
-      const panel = await page.locator(".notebook-sheet").evaluate((e) => {
+      const panel = await page.locator(".ds-sheet").evaluate((e) => {
         const r = e.getBoundingClientRect();
         return {
           x: r.x,
@@ -316,7 +316,7 @@ for (const [engineName, engine] of [
         panel,
       );
       await page
-        .locator(".notebook-sheet")
+        .locator(".ds-sheet")
         .evaluate((e) => (e.style.transform = "translateY(17px)"));
       await page.waitForFunction(() => {
         const r = document
@@ -337,9 +337,7 @@ for (const [engineName, engine] of [
           Math.abs(moving.height - viewport.height) < 1,
         moving,
       );
-      await page
-        .locator(".notebook-sheet")
-        .evaluate((e) => (e.style.transform = ""));
+      await page.locator(".ds-sheet").evaluate((e) => (e.style.transform = ""));
       if (viewport.width > 700)
         check(
           engineName,

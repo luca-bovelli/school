@@ -70,7 +70,7 @@ The scene must be supplied by the app: browsers cannot directly sample arbitrary
 | Micro-slope standard deviation | 0.01             |
 | Gap to background              | 0 CSS px         |
 | Rim gain                       | 0.14             |
-| Initial brightness multiplier  | 1              |
+| Initial brightness multiplier  | 1                |
 | Display-space coating          | #4C4C4C at 42%   |
 | Transmission tint, linear RGB  | 0.88, 0.89, 0.91 |
 

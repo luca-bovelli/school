@@ -16,13 +16,19 @@ await require("esbuild").build({
   outfile: runtime,
 });
 const { NotebookController } = await import(pathToFileURL(runtime).href);
+const coreRuntime = path.join(root, "preview/qa/core-runtime.mjs");
+await require("esbuild").build({
+  entryPoints: [path.join(root, "src/notebook/graph-core.js")],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  outfile: coreRuntime,
+});
 const {
   Model,
   Geometry: G,
   Curves,
-} = await import(
-  pathToFileURL(path.join(root, "src/notebook/graph-core.js")).href
-);
+} = await import(pathToFileURL(coreRuntime).href);
 function outlineDistance(polygon, point, closed = true) {
   let distance = Infinity;
   for (let i = 0; i < polygon.length - (closed ? 0 : 1); i++) {
@@ -66,8 +72,20 @@ const originalCore = source
     .trim(),
   extracted = core.slice(0, core.indexOf("export {")).trim();
 check(
-  "Original geometry, model, physics, routing code preserved",
-  originalCore === extracted,
+  "Original geometry preserved; model now uses the canonical typed implementation",
+  (
+    await require("esbuild").transform(originalCore.split("/* 2.")[0], {
+      minify: true,
+    })
+  ).code ===
+    (
+      await require("esbuild").transform(
+        (
+          await fs.readFile(path.join(root, "src/notebook/geometry.js"), "utf8")
+        ).split(/export\s*\{/)[0],
+        { minify: true },
+      )
+    ).code,
   crypto.createHash("sha256").update(extracted).digest("hex"),
 );
 // Visual nesting is independently measured; raw membership remains unpadded.
@@ -252,7 +270,7 @@ check(
 c.importJSON(JSON.stringify(Model.empty()));
 check(
   "Explicit recovery clears quarantine and saves new graph",
-  !c.rejectedSave && JSON.parse(store.value).schemaVersion === 1,
+  !c.rejectedSave && JSON.parse(store.value).type === "doc",
 );
 c = fresh();
 const doc = c.exportJSON();
@@ -535,10 +553,15 @@ const draft = c.writeNoteDraft(
   "n3",
 );
 c.writeNoteDraft(draft, "Live note", "More text");
+c.save();
 check(
   "Draft saves note and connection without fragmenting history",
   !c.undoStack.length &&
-    JSON.parse(store.value).objects[draft].content === "More text",
+    JSON.parse(store.value).content[0].content.some(
+      (node) =>
+        node.attrs.id === draft &&
+        node.content[0].content[0].text === "More text",
+    ),
 );
 c.finishNoteDraft(draftBefore, draft);
 check("Whole editing session is one undo step", c.undoStack.length === 1);

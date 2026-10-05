@@ -1,0 +1,27 @@
+name: Verify graph editor
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: graph-design-system
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: graph-design-system/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run format:check
+      - run: npm run build
+      - run: npm run build:library
+      - run: node scripts/serve.mjs > /tmp/graph-preview.log 2>&1 &
+      - run: npm run verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graph-verification
+          path: graph-design-system/preview/qa

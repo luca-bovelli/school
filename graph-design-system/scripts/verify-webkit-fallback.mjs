@@ -185,7 +185,7 @@ try {
     notebookDebug.show({ kind: "physics" });
   });
   await page.waitForTimeout(500);
-  const sheet = await page.locator(".notebook-sheet").evaluate((p) => {
+  const sheet = await page.locator(".ds-sheet").evaluate((p) => {
     const s = getComputedStyle(p),
       r = p.getBoundingClientRect();
     return {

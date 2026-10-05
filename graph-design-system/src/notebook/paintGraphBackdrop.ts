@@ -1,21 +1,21 @@
-import { Geometry as G, Model } from "./graph-core.js";
-import type { NotebookController } from "./NotebookController";
 import { ARROWHEAD, arrowheadPoints } from "./arrowhead";
-import { strokeDottedContour } from "./DottedContour";
-import { paintNodeLabel } from "./nodeLabelLayout";
 import { paintCanvasGrid } from "./canvasGrid";
-let family: string;
+import { strokeDottedContour } from "./DottedContour";
+import { Model } from "./graph-core.js";
+import { paintNodeLabel } from "./nodeLabelLayout";
+import type { NotebookController } from "./NotebookController";
 
 /** Paint the same live geometry into the app-owned refraction texture. */
 export function paintGraphBackdrop(
   ctx: CanvasRenderingContext2D,
   c: NotebookController,
   nodes: Map<string, HTMLDivElement>,
+  groups: Map<string, SVGGElement>,
+  nodeContours: Map<string, SVGPathElement>,
+  root: HTMLElement,
 ) {
-  family ||= getComputedStyle(
-    document.querySelector(".notebook-app") || document.documentElement,
-  ).fontFamily;
-  const theme = getComputedStyle(document.documentElement);
+  const theme = getComputedStyle(root),
+    family = theme.fontFamily;
   const colour = (token: string) => theme.getPropertyValue(token).trim();
   const cam = c.camera;
   paintCanvasGrid(ctx, c.width, c.height, cam);
@@ -38,14 +38,14 @@ export function paintGraphBackdrop(
       ctx.fillStyle = colour("--graph-group");
       ctx.fill();
     }
-    const outline = document.querySelector<SVGPathElement>(
-      '.graph-group[data-object="' + id + '"] .graph-contour',
-    );
+    const outline = groups
+      .get(id)
+      ?.querySelector<SVGPathElement>(".graph-contour");
     strokeDottedContour(
       ctx,
       cam.z * scale,
       c.selected.includes(id),
-      outline,
+      outline || null,
       c.selected.includes(id)
         ? colour("--graph-selected")
         : "rgba(255,255,255,.12)",
@@ -123,7 +123,7 @@ export function paintGraphBackdrop(
         ctx,
         cam.z * scale,
         true,
-        document.querySelector<SVGPathElement>('[data-contour="' + id + '"]'),
+        nodeContours.get(id) || null,
         colour("--graph-selected"),
       );
     ctx.fillStyle = colour("--primary");

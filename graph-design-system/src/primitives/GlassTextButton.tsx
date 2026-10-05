@@ -1,14 +1,14 @@
-import { colors, heights, radii, spacing, type ColorKey } from '../design'
-import { GlassContainer, GlassCell } from './GlassContainer'
+import { colors, heights, radii, spacing, type ColorKey } from "../design";
+import { GlassCell, GlassContainer } from "./GlassContainer";
 
 export interface GlassTextButtonProps {
-  label: string
-  onClick?: () => void
-  disabled?: boolean
-  color?: ColorKey
-  className?: string
-  tone?: 'glass' | 'accent' | 'transparent'
-  active?: boolean
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  color?: ColorKey;
+  className?: string;
+  tone?: "glass" | "accent" | "transparent";
+  active?: boolean;
 }
 
 /** Text variant of GlassButton, built from the identical glass/hover stack. */
@@ -16,15 +16,15 @@ export function GlassTextButton({
   label,
   onClick,
   disabled = false,
-  color = 'primary',
+  color = "primary",
   className,
-  tone = 'glass',
+  tone = "glass",
   active = false,
 }: GlassTextButtonProps) {
   return (
     <GlassContainer
       direction="row"
-      className={`glass-text-button ${className ?? ''}`}
+      className={`glass-text-button ${className ?? ""}`}
       tone={tone}
       ariaLabel={label}
     >
@@ -46,6 +46,5 @@ export function GlassTextButton({
         </GlassCell>
       </div>
     </GlassContainer>
-  )
+  );
 }
-

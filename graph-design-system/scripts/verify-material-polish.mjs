@@ -285,8 +285,8 @@ try {
       r.contours.every(
         (p) =>
           p.width === "2.25px" &&
-          Math.abs(parseFloat(p.dash) - 1) < .001 &&
-          Math.abs(parseFloat(p.dash.split(/[, ]+/)[1]) - 5) < .05 &&
+          Math.abs(parseFloat(p.dash) - 1) < 0.001 &&
+          Math.abs(parseFloat(p.dash.split(/[, ]+/)[1]) - 5) < 0.05 &&
           p.vector === "non-scaling-stroke" &&
           Math.abs(p.scale - r.zoom) < 0.0001,
       ),
@@ -418,7 +418,7 @@ try {
     await page.evaluate(
       (id) =>
         notebookDebug.document.objects[id].label === "" &&
-        !document.querySelector(".notebook-sheet[open]"),
+        !document.querySelector(".ds-sheet[open]"),
       blankGroup,
     ),
   );
@@ -433,7 +433,7 @@ try {
     await page.evaluate(
       (id) =>
         notebookDebug.document.objects[id].label === "" &&
-        !document.querySelector(".notebook-sheet[open]"),
+        !document.querySelector(".ds-sheet[open]"),
       blankGroup,
     ),
   );
@@ -483,7 +483,7 @@ try {
 
   await page.evaluate(() => notebookDebug.show({ kind: "editor" }));
   await page.waitForFunction(() =>
-    document.querySelector(".notebook-sheet[data-progressive-blur=true]"),
+    document.querySelector(".ds-sheet[data-progressive-blur=true]"),
   );
   await shot(page, "localized-blur");
   await page.evaluate(() => notebookDebug.show(null));
@@ -524,7 +524,7 @@ try {
   await shot(mobile, "phone");
   await mobile.evaluate(() => notebookDebug.show({ kind: "physics" }));
   await mobile.waitForFunction(() =>
-    document.querySelector(".notebook-sheet[data-progressive-blur=true]"),
+    document.querySelector(".ds-sheet[data-progressive-blur=true]"),
   );
   await shot(mobile, "phone-settings");
   await mobile.close();

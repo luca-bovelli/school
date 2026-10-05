@@ -12,49 +12,49 @@
  * threshold never plays at all.
  */
 export const workspaceSpring = {
-  type: 'spring',
+  type: "spring",
   stiffness: 560,
   damping: 44,
   mass: 0.85,
   restDelta: 0.01,
   restSpeed: 2,
-} as const
+} as const;
 
 /**
  * Snappier spring for small elements that lift, pop, or settle:
  * drag ghosts, menus, pills.
  */
 export const liftSpring = {
-  type: 'spring',
+  type: "spring",
   stiffness: 520,
   damping: 34,
   restDelta: 0.01,
   restSpeed: 2,
-} as const
+} as const;
 
 /** Standard easing for tweened UI transitions (matches the CSS `ease-out` family). */
-export const standardEase = [0.32, 0.72, 0, 1] as const
+export const standardEase = [0.32, 0.72, 0, 1] as const;
 
 /** Opacity/scale entrances and exits (fades, crossfades). */
 export const fadeTransition = {
-  type: 'tween',
+  type: "tween",
   duration: 0.16,
   ease: standardEase,
-} as const
+} as const;
 
 /** Quick micro-transitions: icon swaps, label changes, disabled states. */
 export const microTransition = {
-  type: 'tween',
+  type: "tween",
   duration: 0.12,
   ease: standardEase,
-} as const
+} as const;
 
 /** Floating surfaces (menus, dropdowns, popovers) scaling in from their anchor. */
 export const menuTransition = {
-  type: 'tween',
+  type: "tween",
   duration: 0.14,
   ease: standardEase,
-} as const
+} as const;
 
 /** Initial scale for floating surfaces before they settle at 1. */
-export const menuInitialScale = 0.94
+export const menuInitialScale = 0.94;

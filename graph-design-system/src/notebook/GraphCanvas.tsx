@@ -1,27 +1,43 @@
 import {
+  memo,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Geometry as G, Model, Curves } from "./graph-core.js";
-import { NotebookController } from "./NotebookController";
 import type { GlassBackdrop } from "../primitives/GlassRefraction";
+import { ARROWHEAD } from "./arrowhead";
+import { GRID } from "./canvasGrid";
+import { DottedContour } from "./DottedContour";
+import { Model } from "./graph-core.js";
+import { presentGraph } from "./GraphPresentation";
+import { NotebookController } from "./NotebookController";
 import { paintGraphBackdrop } from "./paintGraphBackdrop";
-import { CONNECTION_GAP, spacedCurve, objectClearance } from "./visualGeometry";
-import { ARROWHEAD, arrowheadPath } from "./arrowhead";
-import { DottedContour, updateDottedContour } from "./DottedContour";
-import { GRID, gridMetrics } from "./canvasGrid";
 import type { Point } from "./types";
 
-export function GraphCanvas({
+function GraphCanvasImpl({
   controller: c,
   backdrop,
 }: {
   controller: NotebookController;
   backdrop?: GlassBackdrop;
 }) {
-  useSyncExternalStore(c.subscribe, c.getSnapshot);
+  useSyncExternalStore(c.subscribe, c.getCanvasSnapshot, c.getCanvasSnapshot);
+  const namespace = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const gridId = "graph-grid-" + namespace;
+  const labelIds = useRef(new Map<string, string>());
+  const labelSequence = useRef(0);
+  for (const id of labelIds.current.keys())
+    if (!c.document.objects[id]) labelIds.current.delete(id);
+  const labelId = (id: string) => {
+    if (!labelIds.current.has(id))
+      labelIds.current.set(
+        id,
+        "graph-label-" + namespace + "-" + labelSequence.current++,
+      );
+    return labelIds.current.get(id)!;
+  };
   const root = useRef<HTMLDivElement>(null),
     world = useRef<HTMLDivElement>(null),
     svgWorld = useRef<SVGGElement>(null),
@@ -36,6 +52,22 @@ export function GraphCanvas({
     preview = useRef<SVGPathElement>(null),
     previewHead = useRef<SVGPathElement>(null),
     drop = useRef<HTMLDivElement>(null);
+  const initialized = useRef(false);
+  const elements = () => ({
+    world: world.current,
+    svgWorld: svgWorld.current,
+    contourWorld: contourWorld.current,
+    gridPattern: gridPattern.current,
+    nodes: nodes.current,
+    nodeContours: nodeContours.current,
+    groups: groups.current,
+    labelWidths: labelWidths.current,
+    edges: edges.current,
+    box: box.current,
+    preview: preview.current,
+    previewHead: previewHead.current,
+    drop: drop.current,
+  });
   const nodeObjects = Object.entries(c.document.objects).filter(
     ([, o]) => o.type === "node",
   );
@@ -46,220 +78,63 @@ export function GraphCanvas({
       ([a], [b]) =>
         Model.chain(c.document, a).length - Model.chain(c.document, b).length,
     );
+  const labelSignature = [...nodeObjects, ...groupObjects]
+    .map(([id, object]) => id + ":" + object.label)
+    .join("\0");
   useLayoutEffect(() => {
     for (const [id, element] of nodes.current) {
       const face = element.querySelector<HTMLElement>(".graph-node-face")!;
       c.engine.sizes.set(id, [face.offsetWidth, face.offsetHeight]);
     }
+    for (const id of labelWidths.current.keys())
+      if (!c.document.objects[id]) labelWidths.current.delete(id);
     for (const [id, element] of groups.current) {
       const text = element.querySelector<SVGTextPathElement>("textPath");
       if (text) labelWidths.current.set(id, text.getComputedTextLength());
     }
     c.engine.rebuild();
-  });
+    if (!initialized.current) {
+      c.resize(root.current!.clientWidth, root.current!.clientHeight, true);
+      initialized.current = true;
+      c.frame(0);
+    }
+    presentGraph(c, elements(), performance.now(), 0);
+  }, [c, labelSignature]);
   useEffect(() => {
     let frame = 0,
       previous = performance.now(),
       saveTime = previous;
     const draw = (now: number) => {
-      const dt = Math.min(0.05, (now - previous) / 1000);
+      const interval = now - previous;
+      const dt = Math.min(0.05, interval / 1000);
       previous = now;
-      c.frame(dt);
-      const cam = c.camera;
-      const pressed =
-        c.gesture && ["pending", "drag"].includes(c.gesture.kind)
-          ? c.gesture.hit.object
-          : undefined;
-      for (const id of Object.keys(c.document.objects)) {
-        const value = c.visualScales.get(id) || 1,
-          target = pressed === id && c.gesture?.button === 0 ? 1.035 : 1;
-        const next = value + (target - value) * (1 - Math.exp(-dt * 28));
-        c.visualScales.set(
-          id,
-          Math.abs(next - target) < 0.0001 ? target : next,
-        );
-      }
-      for (const id of c.visualScales.keys())
-        if (!c.document.objects[id]) c.visualScales.delete(id);
-      const grid = gridMetrics(cam);
-      for (const [key, value] of Object.entries({
-        x: grid.x,
-        y: grid.y,
-        width: grid.spacing,
-        height: grid.spacing,
-      }))
-        gridPattern.current?.setAttribute(key, String(value));
-      contourWorld.current?.setAttribute(
-        "transform",
-        `translate(${cam.x} ${cam.y}) scale(${cam.z})`,
-      );
-      if (world.current)
-        world.current.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
-      svgWorld.current?.setAttribute(
-        "transform",
-        `translate(${cam.x} ${cam.y}) scale(${cam.z})`,
-      );
-      for (const [id, e] of nodes.current) {
-        if (!c.document.objects[id]) continue;
-        const p = Model.world(c.document, id);
-        e.style.left = p[0] + "px";
-        e.style.top = p[1] + "px";
-        const scale = c.visualScales.get(id) || 1;
-        e.style.transform = "translate(-50%, -50%) scale(" + scale + ")";
-        const contour = nodeContours.current.get(id),
-          poly = c.engine
-            .polygon(id)
-            .map((q) => G.add(p, G.mul(G.sub(q, p), scale)));
-        contour?.setAttribute(
-          "d",
-          "M " + poly.map((p) => p.join(" ")).join(" L ") + " Z",
-        );
-        updateDottedContour(contour, poly, cam.z, now, c.selected.includes(id));
-      }
-      for (const [id, e] of groups.current) {
-        if (!c.document.objects[id]) continue;
-        const center = c.engine.center(id),
-          scale = c.visualScales.get(id) || 1;
-        e.setAttribute(
-          "transform",
-          "translate(" +
-            center.join(" ") +
-            ") scale(" +
-            scale +
-            ") translate(" +
-            G.mul(center, -1).join(" ") +
-            ")",
-        );
-        const poly = c.engine.polygon(id),
-          d = "M " + poly.map((p) => p.join(" ")).join(" L ") + " Z";
-        const contour = e.querySelector<SVGPathElement>(".graph-group-fill");
-        contour?.setAttribute("d", d);
-        e.querySelector(".graph-group-hit")?.setAttribute("d", d);
-        updateDottedContour(
-          contour,
-          poly,
-          cam.z * scale,
-          now,
-          c.selected.includes(id) || c.gesture?.drop?.parent === id,
-        );
-        e.querySelector(".graph-brackets")?.setAttribute(
-          "d",
-          (c.engine.brackets.get(id) || []).map((b) => b.d).join(" "),
-        );
-        const text = e.querySelector<SVGTextPathElement>("textPath"),
-          length =
-            labelWidths.current.get(id) ||
-            c.document.objects[id].label.length * 7.3;
-        const label = c.engine.label(id, length);
-        e.querySelector(".graph-group-label-path")?.setAttribute(
-          "d",
-          "M " + label.points.map((p) => p.join(" ")).join(" L "),
-        );
-        text?.setAttribute("startOffset", label.offset + "%");
-        e.classList.toggle("drop-target", c.gesture?.drop?.parent === id);
-        e.classList.toggle(
-          "drop-exit",
-          !!c.gesture?.drop?.departing && c.gesture.parent === id,
-        );
-      }
-      for (const [id, e] of edges.current) {
-        const curve = c.paths.get(id);
-        if (!curve) continue;
-        e.style.visibility = curve.d ? "" : "hidden";
-        e.querySelectorAll(".graph-edge,.graph-edge-hit").forEach((path) =>
-          path.setAttribute("d", curve.d),
-        );
-        e.querySelector(".graph-arrowhead")?.setAttribute(
-          "d",
-          arrowheadPath(curve, cam.z),
-        );
-        const label = e.querySelector("text"),
-          p = curve.at(0.5);
-        label?.setAttribute("x", String(p[0]));
-        label?.setAttribute("y", String(p[1] - 7));
-      }
-      const gesture = c.gesture;
-      if (box.current) {
-        box.current.style.display = gesture?.kind === "box" ? "" : "none";
-        if (gesture?.kind === "box") {
-          const pad = gesture.pointerType === "touch" ? 18 : 0,
-            left = Math.min(gesture.start[0], gesture.point[0]) - pad,
-            top = Math.min(gesture.start[1], gesture.point[1]) - pad,
-            right = Math.max(gesture.start[0], gesture.point[0]) + pad,
-            bottom = Math.max(gesture.start[1], gesture.point[1]) + pad;
-          const points = [
-            [left, top],
-            [right, top],
-            [right, bottom],
-            [left, bottom],
-          ];
-          box.current.setAttribute(
-            "d",
-            "M " + points.map((p) => p.join(" ")).join(" L ") + " Z",
-          );
-          updateDottedContour(box.current, points, 1, now, true);
-        }
-      }
-      if (preview.current) {
-        const source =
-          gesture?.kind === "connect" ? gesture.source : c.connectionSource;
-        preview.current.style.visibility = source ? "visible" : "hidden";
-        if (previewHead.current)
-          previewHead.current.style.visibility = source ? "visible" : "hidden";
-        if (source) {
-          const center = c.engine.center(source),
-            end = c.toWorld(
-              gesture?.kind === "connect" ? gesture.point : c.lastPoint,
-            );
-          const start = c.engine.attachment(
-            source,
-            G.angle(G.sub(end, center)),
-          );
-          const hit = c.hitAt(end).object,
-            target =
-              hit && Model.canConnect(c.document, source, hit)
-                ? c.engine.attachment(
-                    hit,
-                    G.angle(G.sub(center, c.engine.center(hit))),
-                  )
-                : end;
-          const validTarget = hit && Model.canConnect(c.document, source, hit);
-          const curve = spacedCurve(
-            Curves.bezier([start, G.mul(G.add(start, target), 0.5), target]),
-            CONNECTION_GAP,
-            {
-              source: objectClearance(c.engine, source, false),
-              target: validTarget
-                ? objectClearance(c.engine, hit!, false)
-                : undefined,
-            },
-          );
-          preview.current.setAttribute("d", curve.d);
-          previewHead.current?.setAttribute("d", arrowheadPath(curve, cam.z));
-        }
-      }
-      if (drop.current) {
-        drop.current.hidden = !gesture?.drop;
-        if (gesture?.drop) {
-          drop.current.textContent = gesture.drop.label;
-          drop.current.style.left =
-            G.clamp(gesture.point[0] - 90, 12, c.width - 200) + "px";
-          drop.current.style.top =
-            G.clamp(gesture.point[1] - 68, 90, c.height - 80) + "px";
-        }
-      }
+      c.profiler.record("frame.interval", interval);
+      const renderStart = c.profiler.enabled ? performance.now() : 0;
+      c.profiler.measure("simulation", () => c.frame(dt));
+      const domStarted = c.profiler.enabled ? performance.now() : 0;
+      presentGraph(c, elements(), now, dt);
       if (now - saveTime > 2000) {
         c.save();
         saveTime = now;
       }
+      if (c.profiler.enabled)
+        c.profiler.record("canvas.dom", performance.now() - domStarted);
+      const cam = c.camera;
       backdrop?.update(
         c.width,
         c.height,
         now,
-        (ctx) => paintGraphBackdrop(ctx, c, nodes.current),
-        JSON.stringify(c.document.objects) +
-          ":" +
-          JSON.stringify(c.document.edges) +
+        (ctx) =>
+          paintGraphBackdrop(
+            ctx,
+            c,
+            nodes.current,
+            groups.current,
+            nodeContours.current,
+            root.current!,
+          ),
+        () =>
+          c.documentRevision +
           ":" +
           c.selected.join(",") +
           ":" +
@@ -288,11 +163,19 @@ export function GraphCanvas({
             ? Math.floor(now / 80)
             : 0),
       );
+      if (c.profiler.enabled)
+        c.profiler.record("frame.cpu", performance.now() - renderStart);
       frame = requestAnimationFrame(draw);
     };
     const element = root.current!;
-    let initial = true;
+    let initial = !initialized.current;
     const resize = () => {
+      if (
+        !initial &&
+        c.width === element.clientWidth &&
+        c.height === element.clientHeight
+      )
+        return;
       c.resize(element.clientWidth, element.clientHeight, initial);
       initial = false;
     };
@@ -338,6 +221,7 @@ export function GraphCanvas({
         (c.spaceHeld ? " is-panning" : "")
       }
       aria-label="Graph canvas"
+      tabIndex={0}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         if (![0, 1, 2].includes(e.button)) return;
@@ -352,6 +236,7 @@ export function GraphCanvas({
             ? { edge: edge.dataset.edge }
             : c.hitAt(c.toWorld(p));
         e.preventDefault();
+        root.current!.focus({ preventScroll: true });
         root.current!.setPointerCapture(e.pointerId);
         c.down(e, p, hit, !!handle);
       }}
@@ -366,7 +251,7 @@ export function GraphCanvas({
       <svg className="graph-svg" aria-label="Connections and groups">
         <defs>
           <pattern
-            id="graph-dot-grid"
+            id={gridId}
             ref={gridPattern}
             patternUnits="userSpaceOnUse"
             width="24"
@@ -383,7 +268,7 @@ export function GraphCanvas({
         <rect
           width="100%"
           height="100%"
-          fill="url(#graph-dot-grid)"
+          fill={"url(#" + gridId + ")"}
           pointerEvents="none"
         />
         <g ref={svgWorld}>
@@ -426,12 +311,12 @@ export function GraphCanvas({
               <path className="graph-brackets" />
               <path
                 className="graph-group-label-path"
-                id={"group-label-" + id}
+                id={labelId(id)}
                 fill="none"
                 stroke="none"
               />
               <text className="graph-group-label">
-                <textPath href={"#group-label-" + id} textAnchor="middle">
+                <textPath href={"#" + labelId(id)} textAnchor="middle">
                   {o.label}
                 </textPath>
               </text>
@@ -562,3 +447,5 @@ export function GraphCanvas({
     </div>
   );
 }
+
+export const GraphCanvas = memo(GraphCanvasImpl);

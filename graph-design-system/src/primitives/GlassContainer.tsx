@@ -20,17 +20,17 @@ import {
   createContext,
   useCallback,
   useContext,
-  useMemo,
-  useLayoutEffect,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
-import { materials, radii, spacing } from "../design";
+import { materials, radii } from "../design";
 import { GlassRefraction } from "./GlassRefraction";
 import { HoverPill } from "./HoverPill";
-import type { HoverState, ResolvablePillRadius } from "./useHoverPill";
+import type { HoverState, ResolvablePillRadius } from "./hoverGeometry";
 
 function resolveRadius(radius: ResolvablePillRadius) {
   if (typeof radius === "number") return `${radius}px`;
@@ -174,7 +174,8 @@ export function GlassCell({
         onPointerCancel?.(event);
       }}
       onFocus={() => {
-        if (!disabled && ownRef.current) hoverCell(ownRef.current, pillRadius);
+        if (!disabled && ownRef.current?.matches(":focus-visible"))
+          hoverCell(ownRef.current, pillRadius);
       }}
       onBlur={() => {
         if (!isPressing()) clearHover();

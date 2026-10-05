@@ -1,13 +1,13 @@
+import { motion, type MotionValue } from "motion/react";
 import {
-  useState,
-  useRef,
   useEffect,
+  useRef,
+  useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { motion, type MotionValue } from "motion/react";
+import { materials, radii } from "../design";
 import { GlassRefraction } from "./GlassRefraction";
-import { materials, radii, spacing } from "../design";
 
 export interface PressableProps {
   children: ReactNode;

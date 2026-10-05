@@ -1,14 +1,29 @@
-import { vertex, linearSceneFragment } from "./commonShaders";
-import { materialFragment } from "./shaderSources";
-import { blurFragment, modalFragment } from "./modalShaders";
+import { linearSceneFragment, vertex } from "./commonShaders";
 import { measureGlassGeometry } from "./geometry";
+import { blurFragment, modalFragment } from "./modalShaders";
+import { materialFragment } from "./shaderSources";
 
 export type GlassTargetKind = "glass" | "modal";
 type Kind = GlassTargetKind;
+export interface ModalSurface {
+  rectangle: DOMRect;
+  fieldRectangle: DOMRect;
+  progress: number;
+  axis: "x" | "y";
+  radius: number;
+  bottomSquare: boolean;
+  colour: [number, number, number];
+}
+export interface GlassBackdropOptions {
+  root?: () => HTMLElement | null;
+  record?: (stage: string, milliseconds: number) => void;
+  reducedTransparency?: () => boolean;
+}
 interface Target {
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
   kind: Kind;
+  surface?: () => ModalSurface | null;
 }
 interface Buffer {
   texture: WebGLTexture;
@@ -19,6 +34,7 @@ interface Buffer {
 /** One cached live graph texture and GPU atlas shared by every glass element and modal backdrop. */
 export class GlassBackdrop {
   private targets = new Set<Target>();
+  constructor(private options: GlassBackdropOptions = {}) {}
   private scene?: HTMLCanvasElement;
   private underlay?: HTMLCanvasElement;
   private output?: HTMLCanvasElement;
@@ -47,24 +63,32 @@ export class GlassBackdrop {
   private materialSceneVersion = "";
   private progressiveVersion = "";
   invalidate() {
+    if (this.failed && this.fallbackReason.includes("atlas exceeds")) {
+      this.failed = false;
+      this.signature = "";
+    }
     this.dirty = true;
   }
-  register(canvas: HTMLCanvasElement, kind: Kind = "glass") {
+  register(
+    canvas: HTMLCanvasElement,
+    kind: Kind = "glass",
+    surface?: () => ModalSurface | null,
+  ) {
     const context = canvas.getContext("2d");
     if (!context) return () => {};
-    const target = { canvas, context, kind };
+    const target = { canvas, context, kind, surface };
     this.targets.add(target);
     this.resizeObserver ||= new ResizeObserver(() => this.invalidate());
     const host = canvas.parentElement;
     if (host) this.resizeObserver.observe(host);
-    this.dirty = true;
+    this.invalidate();
     return () => {
       this.targets.delete(target);
       if (host) this.resizeObserver?.unobserve(host);
       host?.removeAttribute(
         kind === "glass" ? "data-refracted" : "data-progressive-blur",
       );
-      this.dirty = true;
+      this.invalidate();
     };
   }
   private init() {
@@ -101,27 +125,36 @@ export class GlassBackdrop {
         this.dirty = true;
       });
     }
+    this.gl = gl;
     try {
       const compile = (type: number, code: string) => {
         const shader = gl.createShader(type)!;
         gl.shaderSource(shader, code);
         gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-          throw Error(gl.getShaderInfoLog(shader) || "Shader compile failed");
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const error = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw Error(error || "Shader compile failed");
+        }
         return shader;
       };
       const program = (fragment: string) => {
-        const p = gl.createProgram()!,
-          v = compile(gl.VERTEX_SHADER, vertex),
-          f = compile(gl.FRAGMENT_SHADER, fragment);
-        gl.attachShader(p, v);
-        gl.attachShader(p, f);
-        gl.linkProgram(p);
-        gl.deleteShader(v);
-        gl.deleteShader(f);
-        if (!gl.getProgramParameter(p, gl.LINK_STATUS))
-          throw Error(gl.getProgramInfoLog(p) || "Shader link failed");
-        return p;
+        const p = gl.createProgram()!;
+        const shaders: WebGLShader[] = [];
+        try {
+          shaders.push(compile(gl.VERTEX_SHADER, vertex));
+          shaders.push(compile(gl.FRAGMENT_SHADER, fragment));
+          shaders.forEach((shader) => gl.attachShader(p, shader));
+          gl.linkProgram(p);
+          if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+            throw Error(gl.getProgramInfoLog(p) || "Shader link failed");
+          return p;
+        } catch (error) {
+          gl.deleteProgram(p);
+          throw error;
+        } finally {
+          shaders.forEach((shader) => gl.deleteShader(shader));
+        }
       };
       const lod = gl.getExtension("EXT_shader_texture_lod");
       this.program = program(
@@ -174,6 +207,9 @@ export class GlassBackdrop {
         "bottomSquare",
         "modalRectangle",
         "panelPresent",
+        "blurProgress",
+        "blurRectangle",
+        "blurAxis",
       ])
         this.modalUniforms[name] = gl.getUniformLocation(
           this.modalProgram,
@@ -217,6 +253,7 @@ export class GlassBackdrop {
       this.underlay = document.createElement("canvas");
       return true;
     } catch (error) {
+      this.releaseGPU();
       this.fallback(
         gl.isContextLost()
           ? "WebGL context lost during initialization"
@@ -347,77 +384,22 @@ export class GlassBackdrop {
     this.materialSceneVersion = version;
     return target.texture;
   }
-  private paintControls(ctx: CanvasRenderingContext2D) {
-    for (const { canvas, kind } of this.targets) {
-      if (kind !== "glass" || !canvas.closest(".notebook-toolbar")) continue;
-      const r = canvas.parentElement!.getBoundingClientRect();
-      ctx.drawImage(canvas, r.x, r.y, r.width, r.height);
-    }
-    for (const svg of document.querySelectorAll<SVGSVGElement>(
-      ".notebook-toolbar svg",
-    )) {
-      const r = svg.getBoundingClientRect(),
-        style = getComputedStyle(svg),
-        view = svg.viewBox.baseVal;
-      ctx.save();
-      ctx.translate(r.x, r.y);
-      ctx.scale(r.width / (view.width || 24), r.height / (view.height || 24));
-      ctx.strokeStyle = style.color;
-      ctx.lineWidth = parseFloat(svg.getAttribute("stroke-width") || "2");
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.globalAlpha = svg.closest("button:disabled") ? 0.3 : 1;
-      for (const shape of svg.children) {
-        const path = new Path2D(),
-          n = (key: string) => parseFloat(shape.getAttribute(key) || "0");
-        switch (shape.tagName) {
-          case "path":
-            ctx.stroke(new Path2D(shape.getAttribute("d") || ""));
-            continue;
-          case "line":
-            path.moveTo(n("x1"), n("y1"));
-            path.lineTo(n("x2"), n("y2"));
-            break;
-          case "rect":
-            path.roundRect(n("x"), n("y"), n("width"), n("height"), n("rx"));
-            break;
-          case "circle":
-            path.arc(n("cx"), n("cy"), n("r"), 0, Math.PI * 2);
-            break;
-          case "polyline":
-          case "polygon": {
-            const p = (shape.getAttribute("points") || "")
-              .trim()
-              .split(/[ ,]+/)
-              .map(Number);
-            for (let i = 0; i < p.length; i += 2)
-              i ? path.lineTo(p[i], p[i + 1]) : path.moveTo(p[i], p[i + 1]);
-            if (shape.tagName === "polygon") path.closePath();
-            break;
-          }
-          default:
-            continue;
-        }
-        ctx.stroke(path);
-      }
-      ctx.restore();
-    }
-  }
   update(
     width: number,
     height: number,
     now: number,
     paint: (ctx: CanvasRenderingContext2D) => void,
-    version = "",
+    version: string | (() => string) = "",
   ) {
     if (!this.targets.size || document.hidden) return;
     // Layout is sampled every presentation frame. Moving glass must never reuse
     // a texture anchored to its previous screen position; static signatures still skip work.
     const reduced =
-      document.documentElement.dataset.transparency === "reduce" ||
-      (document.documentElement.dataset.transparency !== "normal" &&
-        matchMedia("(prefers-reduced-transparency: reduce)").matches) ||
-      matchMedia("(prefers-contrast: more)").matches;
+      this.options.reducedTransparency?.() ??
+      (document.documentElement.dataset.transparency === "reduce" ||
+        (document.documentElement.dataset.transparency !== "normal" &&
+          matchMedia("(prefers-reduced-transparency: reduce)").matches) ||
+        matchMedia("(prefers-contrast: more)").matches);
     if (reduced) {
       this.signature = "";
       for (const { canvas } of this.targets) {
@@ -426,7 +408,13 @@ export class GlassBackdrop {
       }
       return;
     }
+    const initStart = !this.gl ? performance.now() : 0;
     if (!this.init()) return;
+    if (initStart)
+      this.options.record?.(
+        "glass.initialize.cpu",
+        performance.now() - initStart,
+      );
     const gl = this.gl!,
       source = this.scene!,
       output = this.output!,
@@ -435,79 +423,76 @@ export class GlassBackdrop {
         1.5,
         gl.getParameter(gl.MAX_TEXTURE_SIZE) / Math.max(width, height),
       );
-    let shelf = 0;
+    const origin =
+      this.options.root?.()?.getBoundingClientRect() ||
+      new DOMRect(0, 0, width, height);
+    const localRect = (r: DOMRect) =>
+      new DOMRect(r.x - origin.x, r.y - origin.y, r.width, r.height);
+    const modalSurface = [...this.targets]
+      .find((t) => t.kind === "modal")
+      ?.surface?.();
+    const modal = modalSurface ? localRect(modalSurface.rectangle) : null;
+    const field = modalSurface ? localRect(modalSurface.fieldRectangle) : null;
+    const panelColour = modalSurface?.colour || [28, 28, 30];
     const layout = [...this.targets].flatMap((target) => {
       const parent = target.canvas.parentElement;
       if (!parent?.isConnected) return [];
-      const panelHost =
-        target.kind === "modal"
-          ? parent.querySelector<HTMLElement>(".sheet-panel") || parent
-          : parent;
-      const panel = panelHost.getBoundingClientRect();
-      if (target.kind === "modal") {
-        // The canvas is fixed in viewport space, outside the animated panel.
-        target.canvas.style.left = "0px";
-        target.canvas.style.top = "0px";
-        target.canvas.style.width = width + "px";
-        target.canvas.style.height = height + "px";
-      }
+      const panel =
+        target.kind === "modal" && modal
+          ? modal
+          : localRect(parent.getBoundingClientRect());
+      if (target.kind === "modal")
+        Object.assign(target.canvas.style, {
+          left: origin.x + "px",
+          top: origin.y + "px",
+          width: width + "px",
+          height: height + "px",
+        });
       const rect =
         target.kind === "modal" ? new DOMRect(0, 0, width, height) : panel;
       if (
         rect.width < 1 ||
         rect.height < 1 ||
+        rect.right < 0 ||
+        rect.left > width ||
         rect.bottom < 0 ||
         rect.top > height
       )
         return [];
-      const w = Math.ceil(rect.width * dpr),
-        h = Math.ceil(rect.height * dpr),
-        y = shelf;
-      shelf += h + 2;
       return [
         {
           ...target,
           parent,
           panel,
           rect,
-          w,
-          h,
-          y,
-          geometry: measureGlassGeometry(panelHost),
+          w: Math.ceil(rect.width * dpr),
+          h: Math.ceil(rect.height * dpr),
+          x: 0,
+          y: 0,
+          geometry: measureGlassGeometry(parent),
         },
       ];
     });
     if (!layout.length) return;
-    const sheet = document.querySelector<HTMLDialogElement>(
-        ".notebook-sheet[open]",
-      ),
-      modal =
-        (
-          sheet?.querySelector(".sheet-panel") || sheet
-        )?.getBoundingClientRect() || null;
-    const panelColour = sheet
-      ? getComputedStyle(sheet.querySelector(".sheet-surface__fill") || sheet)
-          .backgroundColor.match(/[\d.]+/g)
-          ?.slice(0, 3)
-          .map(Number)
-      : [28, 28, 30];
-    const sceneKey = width + ":" + height + ":" + dpr + ":" + version;
-    const layoutKey = layout
-      .map((t) =>
-        [
-          t.rect.x,
-          t.rect.y,
-          t.w,
-          t.h,
-          t.panel.x,
-          t.panel.y,
-          t.panel.width,
-          t.panel.height,
-          t.geometry.radius,
-          t.geometry.lightingBrightness,
-        ].join(","),
-      )
-      .join(";");
+    const layoutKey =
+      layout
+        .map((t) =>
+          [
+            t.rect.x,
+            t.rect.y,
+            t.w,
+            t.h,
+            t.panel.x,
+            t.panel.y,
+            t.panel.width,
+            t.panel.height,
+            t.geometry.radius,
+            t.geometry.lightingBrightness,
+          ].join(","),
+        )
+        .join(";") +
+      ":" +
+      (modalSurface?.progress || 0);
     // Preserve the existing scene budget for stationary surfaces. Moving glass
     // bypasses it, so scrolling and entrance transforms never carry old pixels.
     if (
@@ -516,6 +501,14 @@ export class GlassBackdrop {
       now - this.previous < 1000 / 30
     )
       return;
+    const sceneKey =
+      width +
+      ":" +
+      height +
+      ":" +
+      dpr +
+      ":" +
+      (typeof version === "function" ? version() : version);
     const signature = sceneKey + ":" + layoutKey;
     if (!this.dirty && signature === this.signature) return;
     this.dirty = false;
@@ -525,6 +518,7 @@ export class GlassBackdrop {
     try {
       gl.activeTexture(gl.TEXTURE0);
       if (this.sceneVersion !== sceneKey) {
+        const uploadStarted = performance.now();
         this.sceneVersion = sceneKey;
         const sw = Math.ceil(width * dpr),
           sh = Math.ceil(height * dpr);
@@ -546,14 +540,39 @@ export class GlassBackdrop {
           gl.UNSIGNED_BYTE,
           source,
         );
+        this.options.record?.(
+          "glass.paintAndUpload.cpu",
+          performance.now() - uploadStarted,
+        );
       }
+      const mipmapStarted = performance.now();
       const glass = this.prepareMaterialScene(width, height, dpr, sceneKey);
-      const aw = Math.ceil(Math.max(...layout.map((t) => t.w)) / 64) * 64,
-        ah = Math.ceil(shelf / 64) * 64;
-      if (
-        aw > gl.getParameter(gl.MAX_TEXTURE_SIZE) ||
-        ah > gl.getParameter(gl.MAX_TEXTURE_SIZE)
-      )
+      this.options.record?.(
+        "glass.linearAndMipmap.cpu",
+        performance.now() - mipmapStarted,
+      );
+      // Two-dimensional shelf packing avoids overflowing a tall atlas with small controls.
+      const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      const aw = Math.min(
+        limit,
+        Math.ceil(Math.max(width * dpr, ...layout.map((t) => t.w)) / 64) * 64,
+      );
+      let shelfX = 0,
+        shelfY = 0,
+        rowHeight = 0;
+      for (const t of layout) {
+        if (shelfX + t.w > aw) {
+          shelfY += rowHeight + 2;
+          shelfX = 0;
+          rowHeight = 0;
+        }
+        t.x = shelfX;
+        t.y = shelfY;
+        shelfX += t.w + 2;
+        rowHeight = Math.max(rowHeight, t.h);
+      }
+      const ah = Math.ceil((shelfY + rowHeight) / 64) * 64;
+      if (aw > limit || ah > limit)
         throw Error("Glass atlas exceeds GPU texture limit");
       if (output.width !== aw || output.height !== ah) {
         output.width = aw;
@@ -576,6 +595,15 @@ export class GlassBackdrop {
             );
             gl.uniform1i(uniforms["blur" + level], level);
           }
+          gl.uniform1f(uniforms.blurProgress, modalSurface?.progress || 0);
+          gl.uniform1f(uniforms.blurAxis, modalSurface?.axis === "y" ? 1 : 0);
+          gl.uniform4f(
+            uniforms.blurRectangle,
+            field?.x || 0,
+            field?.y || 0,
+            field?.width || 0,
+            field?.height || 0,
+          );
           gl.uniform1i(uniforms.scene, 0);
           gl.activeTexture(gl.TEXTURE0);
         } else {
@@ -603,7 +631,7 @@ export class GlassBackdrop {
           modal?.height || 0,
         );
         for (const t of layout.filter((t) => t.kind === kind)) {
-          gl.viewport(0, t.y, t.w, t.h);
+          gl.viewport(t.x, t.y, t.w, t.h);
           gl.uniform4f(
             uniforms.rectangle,
             t.rect.left,
@@ -618,13 +646,10 @@ export class GlassBackdrop {
               t.geometry.lightingBrightness,
             );
           } else {
-            gl.uniform1f(uniforms.radius, t.geometry.radius);
+            gl.uniform1f(uniforms.radius, modalSurface?.radius || 0);
             gl.uniform1f(
               uniforms.bottomSquare,
-              parseFloat(getComputedStyle(t.parent).borderBottomLeftRadius) ===
-                0
-                ? 1
-                : 0,
+              modalSurface?.bottomSquare ? 1 : 0,
             );
           }
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -635,7 +660,7 @@ export class GlassBackdrop {
           t.context.clearRect(0, 0, t.w, t.h);
           t.context.drawImage(
             output,
-            0,
+            t.x,
             output.height - t.y - t.h,
             t.w,
             t.h,
@@ -651,32 +676,19 @@ export class GlassBackdrop {
           );
         }
       };
+      const materialStarted = performance.now();
       render("glass", glass);
+      this.options.record?.(
+        "glass.materialAndCopies.cpu",
+        performance.now() - materialStarted,
+      );
       if (layout.some((t) => t.kind === "modal")) {
-        const progressiveKey =
-          sceneKey +
-          ":" +
-          [
-            ...document.querySelectorAll<HTMLButtonElement>(
-              ".notebook-toolbar button",
-            ),
-          ]
-            .map((b) => {
-              const r = b.getBoundingClientRect();
-              return [
-                b.className,
-                b.disabled,
-                r.x,
-                r.y,
-                r.width,
-                r.height,
-              ].join(":");
-            })
-            .join(";");
+        const progressiveKey = sceneKey;
         if (
           progressiveKey !== this.progressiveVersion ||
           !this.buffers[1].width
         ) {
+          const blurStarted = performance.now();
           const underlay = this.underlay!;
           if (
             underlay.width !== source.width ||
@@ -689,7 +701,7 @@ export class GlassBackdrop {
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.drawImage(source, 0, 0);
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          this.paintControls(ctx);
+
           gl.bindTexture(gl.TEXTURE_2D, this.underlayTexture!);
           gl.texImage2D(
             gl.TEXTURE_2D,
@@ -703,7 +715,7 @@ export class GlassBackdrop {
             inputScale = dpr,
             previousSigma = 0;
           for (let level = 0; level < 3; level++) {
-            const sigma = 1.5 * Math.pow(2, level),
+            const sigma = 3 * Math.pow(2, level),
               scale = Math.pow(0.5, level);
             input = this.gaussian(
               input,
@@ -718,19 +730,24 @@ export class GlassBackdrop {
             previousSigma = sigma;
           }
           this.progressiveVersion = progressiveKey;
+          this.options.record?.(
+            "glass.progressivePyramid.cpu",
+            performance.now() - blurStarted,
+          );
         }
         render("modal", this.underlayTexture!);
       }
     } catch (error) {
       this.fallback(String(error));
     } finally {
+      this.options.record?.(
+        "glass.frame.cpu",
+        performance.now() - renderStarted,
+      );
       this.previous = now + Math.max(0, performance.now() - renderStarted);
     }
   }
-  dispose() {
-    this.fallback();
-    this.targets.clear();
-    this.resizeObserver?.disconnect();
+  private releaseGPU() {
     if (this.gl) {
       for (const b of this.buffers) {
         this.gl.deleteTexture(b.texture);
@@ -749,6 +766,21 @@ export class GlassBackdrop {
       }
     }
     this.gl = undefined;
+    this.program =
+      this.modalProgram =
+      this.linearProgram =
+      this.blurProgram =
+        undefined;
+    this.texture = this.underlayTexture = undefined;
+    this.vertexBuffer = undefined;
+    this.buffers = [];
+    this.linearBuffer = undefined;
+  }
+  dispose() {
+    this.fallback();
+    this.targets.clear();
+    this.resizeObserver?.disconnect();
+    this.releaseGPU();
     this.scene = undefined;
     this.underlay = undefined;
     this.output = undefined;

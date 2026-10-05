@@ -7,39 +7,39 @@
   font-style: normal;
   font-display: swap;
 }
-*,
-*::before,
-*::after {
+:where([data-graph-ui]),
+:where([data-graph-ui]) *,
+:where([data-graph-ui]) *::before,
+:where([data-graph-ui]) *::after {
   box-sizing: border-box;
 }
-html {
+:where([data-graph-ui]) {
   background: var(--canvas);
   color: var(--primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
-body {
-  margin: 0;
-}
-button,
-input,
-textarea,
-select {
+
+:where([data-graph-ui]) button,
+:where([data-graph-ui]) input,
+:where([data-graph-ui]) textarea,
+:where([data-graph-ui]) select {
   font: inherit;
 }
-button {
+:where([data-graph-ui]) button {
   color: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-button:disabled {
+:where([data-graph-ui]) button:disabled {
   cursor: default;
 }
-a {
+:where([data-graph-ui]) a {
   color: var(--accent);
 }
-:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+:where([data-graph-ui])
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
@@ -925,15 +925,14 @@ a {
   width: 20px;
   height: 20px;
 }
-html[data-transparency="normal"]
+[data-transparency="normal"]
   :is(.material-glass, .material-glass-active, .material-panel) {
   background-color: var(--glass-fill);
   background-image: var(--glass-sheen);
   backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
 }
-html[data-transparency="normal"]
-  .glass-surface__backdrop[data-refracted="true"] {
+[data-transparency="normal"] .glass-surface__backdrop[data-refracted="true"] {
   background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -944,7 +943,7 @@ html[data-transparency="normal"]
   outline: none;
 }
 @media (prefers-contrast: more) {
-  html[data-transparency="normal"]
+  [data-transparency="normal"]
     :is(.material-glass, .material-glass-active, .material-panel) {
     background: var(--surface);
     backdrop-filter: none;

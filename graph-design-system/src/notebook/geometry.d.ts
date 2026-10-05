@@ -1,0 +1,20 @@
+import type { Point } from "./types";
+export const Geometry: {
+  hull(points: Point[]): Point[];
+  dot(a: Point, b: Point): number;
+  rectangle(width: number, height: number): Point[];
+  padded(points: Point[], radius: number): Point[];
+  centroid(points: Point[]): Point;
+  area(points: Point[]): number;
+  add(a: Point, b: Point): Point;
+  sub(a: Point, b: Point): Point;
+  mul(a: Point, n: number): Point;
+  length(a: Point): number;
+  unit(a: Point): Point;
+  angle(a: Point): number;
+  clamp(n: number, a: number, b: number): number;
+  bounds(p: Point[]): { x: number; y: number; r: number; b: number };
+  contains(p: Point[], q: Point): boolean;
+  contact(a: Point[], b: Point[]): { gap: number; normal: Point };
+  segmentNearest(a: Point, b: Point, kind: string): { distance: number };
+};

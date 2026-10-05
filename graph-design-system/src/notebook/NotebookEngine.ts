@@ -1,14 +1,15 @@
-import { Geometry as G, Model, GraphEngine } from "./graph-core.js";
-import { perimeter, projectHull } from "./hullProjection";
+import { controlGeometry } from "../design/spatial";
 import { squirclePoints } from "../shapes/squircle";
+import { Geometry as G, GraphEngine, Model } from "./graph-core.js";
+import { perimeter, projectHull } from "./hullProjection";
+import type { GraphState, Point } from "./types";
 import { offsetHull } from "./visualGeometry";
-import type { Point, GraphDocument } from "./types";
 export { perimeter } from "./hullProjection";
-export const HULL_PADDING = 12;
+export const HULL_PADDING = controlGeometry.hullPadding;
 export const HULL_EXPANSION = 1.5;
 export const HULL_RETURN_EXPANSION = 1.25;
 export const GROUP_PREVIEW_MS = 500;
-export const NODE_RADIUS = 18;
+export const NODE_RADIUS = controlGeometry.nodeRadius;
 
 /** Raw four-corner geometry drives membership and simulation. Padding is paint only. */
 export class NotebookEngine extends GraphEngine {
@@ -24,6 +25,14 @@ export class NotebookEngine extends GraphEngine {
   }
   rebuild() {
     const d = this.doc;
+    Model.index(d);
+    for (const cache of [
+      this.shapes,
+      this.velocities,
+      this.sizes,
+      this.brackets,
+    ])
+      for (const id of cache.keys()) if (!d.objects[id]) cache.delete(id);
     this.realHulls?.clear();
     this.returnHulls?.clear();
     this.corrections?.clear();
@@ -192,7 +201,7 @@ export class NotebookEngine extends GraphEngine {
       this.rebuild();
     }
   }
-  reset(document: GraphDocument) {
+  reset(document: GraphState) {
     this.clearEnvelopes();
     super.reset(document);
   }

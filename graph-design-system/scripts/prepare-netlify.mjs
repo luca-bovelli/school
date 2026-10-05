@@ -1,19 +1,40 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const output = path.join(root, "dist");
-await fs.mkdir(output, { recursive: true });
-const html = await fs.readFile(path.join(root, "preview/index.html"), "utf8");
-if (
-  [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].some((m) =>
-    /@import\s/.test(m[1]),
-  )
-)
-  throw new Error("The publish HTML must inline all CSS imports.");
-await fs.writeFile(path.join(output, "index.html"), html);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
+  out = path.join(root, "dist");
+await fs.mkdir(path.join(out, "assets"), { recursive: true });
+for (const name of await fs.readdir(path.join(out, "assets"))) {
+  if (/^app-[a-f0-9]{16}\.(js|css)$/.test(name))
+    await fs.unlink(path.join(out, "assets", name));
+}
+let html = await fs.readFile(path.join(root, "preview/index.html"), "utf8");
+const script = html.match(/<script>([\s\S]*?)<\/script>/),
+  style = html.match(/<style>([\s\S]*?)<\/style>/);
+if (!script || !style || /@import\s/.test(style[1]))
+  throw Error("Publish input must contain a complete bundled app.");
+const asset = async (extension, source) => {
+  const digest = createHash("sha256").update(source).digest("hex").slice(0, 16),
+    name = "app-" + digest + "." + extension;
+  await fs.writeFile(path.join(out, "assets", name), source);
+  return "/assets/" + name;
+};
+const js = await asset("js", script[1]),
+  css = await asset("css", style[1]);
+html = html
+  .replace(script[0], '<script src="' + js + '" defer></script>')
+  .replace(
+    style[0],
+    '<style>html,body{margin:0;background:#000}</style><link rel="stylesheet" href="' +
+      css +
+      '">',
+  );
+await fs.writeFile(path.join(out, "index.html"), html);
 await fs.writeFile(
-  path.join(output, "_headers"),
-  "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Cache-Control: public, max-age=0, must-revalidate\n",
+  path.join(out, "_headers"),
+  "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Cache-Control: public, max-age=0, must-revalidate\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",
 );
-console.log("Prepared Netlify publish folder: dist (editor only).");
+console.log(
+  "Prepared editor with content-hashed, cacheable assets: " + js + " " + css,
+);

@@ -1,6 +1,6 @@
 import {
-  Geometry as G,
   Curves,
+  Geometry as G,
   type Curve,
   type GraphEngine,
 } from "./graph-core.js";

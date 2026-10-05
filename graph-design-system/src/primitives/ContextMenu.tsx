@@ -7,57 +7,55 @@
  * Every row shares the same 44px target and 16px highlight radius.
  */
 
-import { useCallback, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, useIsPresent } from 'motion/react'
-import { ChevronRight, type LucideIcon } from 'lucide-react'
-import { colors, heights, spacing, sizes, radii } from '../design'
-import type { ColorKey } from '../design'
-import { GlassContainer, GlassCell, GlassDivider } from './GlassContainer'
-import type { PillRadius } from './useHoverPill'
-import { FloatingPortal } from './FloatingPortal'
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import { AnimatePresence, useIsPresent } from "motion/react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import type { ColorKey } from "../design";
+import { colors, radii, sizes, spacing } from "../design";
+import { FloatingPortal } from "./FloatingPortal";
+import { GlassCell, GlassContainer, GlassDivider } from "./GlassContainer";
+import type { PillRadius } from "./hoverGeometry";
 
 /* ── Constants ──────────────────────────────────────────────── */
 
-const ROW_HEIGHT = 44
-const OUTER_R = radii.lg - spacing.xs // 20 (container radius minus padding)
-const INNER_R = radii.sm // 8
-const DEFAULT_WIDTH = 160
+const ROW_HEIGHT = 44;
+const DEFAULT_WIDTH = 160;
 
 /* ── Types ──────────────────────────────────────────────────── */
 
 export interface MenuItem {
-  icon: LucideIcon
-  label: string
-  onClick?: () => void
-  disabled?: boolean
-  color?: ColorKey
+  icon: LucideIcon;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  color?: ColorKey;
   /** Right-side accessory: keyboard shortcut text, toggle, etc. */
-  accessory?: ReactNode
+  accessory?: ReactNode;
   /** Nested items shown in a pointer-intent-aware submenu. */
-  submenu?: (MenuItem | MenuItem[])[]
+  submenu?: (MenuItem | MenuItem[])[];
 }
 
 export interface ContextMenuProps {
   /** Items or groups of items. Nested arrays add dividers between groups. */
-  items: (MenuItem | MenuItem[])[]
-  /** Menu width. Default: 200. Pass 'auto' to fit content. */
-  width?: number | 'auto'
-  className?: string
+  items: (MenuItem | MenuItem[])[];
+  /** Menu width. Default: 160. Pass 'auto' to fit content. */
+  width?: number | "auto";
+  className?: string;
 }
 
 /* ── Helpers ────────────────────────────────────────────────── */
 
 function normalizeGroups(items: (MenuItem | MenuItem[])[]): MenuItem[][] {
-  const hasNested = items.some(Array.isArray)
+  const hasNested = items.some(Array.isArray);
   if (hasNested) {
-    return items.map((item) => (Array.isArray(item) ? item : [item]))
+    return items.map((item) => (Array.isArray(item) ? item : [item]));
   }
-  return [items as MenuItem[]]
+  return [items as MenuItem[]];
 }
 
 /** Calculate pill radius based on item position within the full menu. */
 function pillRadiusFor(..._position: unknown[]): PillRadius {
-  return { topLeft: 16, topRight: 16, bottomLeft: 16, bottomRight: 16 }
+  return { topLeft: 16, topRight: 16, bottomLeft: 16, bottomRight: 16 };
 }
 
 /* ── MenuRow ────────────────────────────────────────────────── */
@@ -68,13 +66,21 @@ function MenuRow({
   rowRef,
   onSubmenuOpen,
 }: {
-  item: MenuItem
-  pillRadius: PillRadius
-  rowRef?: (element: HTMLButtonElement | null) => void
-  onSubmenuOpen?: () => void
+  item: MenuItem;
+  pillRadius: PillRadius;
+  rowRef?: (element: HTMLButtonElement | null) => void;
+  onSubmenuOpen?: () => void;
 }) {
-  const { icon: Icon, label, onClick, disabled, color, accessory, submenu } = item
-  const foreground = colors[color ?? 'primary']
+  const {
+    icon: Icon,
+    label,
+    onClick,
+    disabled,
+    color,
+    accessory,
+    submenu,
+  } = item;
+  const foreground = colors[color ?? "primary"];
 
   return (
     <GlassCell
@@ -83,7 +89,7 @@ function MenuRow({
       pillRadius={pillRadius}
       disabled={disabled}
       label={label}
-      ariaHasPopup={submenu ? 'menu' : undefined}
+      ariaHasPopup={submenu ? "menu" : undefined}
       elementRef={rowRef}
       style={{
         height: ROW_HEIGHT,
@@ -93,13 +99,14 @@ function MenuRow({
       }}
       onClick={submenu ? onSubmenuOpen : onClick}
       onKeyDown={(event) => {
-        if (!disabled && submenu && event.key === 'ArrowRight') {
-          event.preventDefault()
-          onSubmenuOpen?.()
+        if (!disabled && submenu && event.key === "ArrowRight") {
+          event.preventDefault();
+          onSubmenuOpen?.();
         }
       }}
       onMouseEnter={() => {
-        if (submenu && matchMedia('(hover: hover) and (pointer: fine)').matches) onSubmenuOpen?.()
+        if (submenu && matchMedia("(hover: hover) and (pointer: fine)").matches)
+          onSubmenuOpen?.();
       }}
     >
       <Icon size={sizes.icon} color={foreground} strokeWidth={2} />
@@ -109,41 +116,51 @@ function MenuRow({
       >
         {label}
       </span>
-      {accessory && <span className="context-menu__accessory">{accessory}</span>}
-      {submenu && <ChevronRight size={12} strokeWidth={2} style={{ opacity: 0.5 }} />}
+      {accessory && (
+        <span className="context-menu__accessory">{accessory}</span>
+      )}
+      {submenu && (
+        <ChevronRight size={12} strokeWidth={2} style={{ opacity: 0.5 }} />
+      )}
     </GlassCell>
-  )
+  );
 }
 
 /* ── ContextMenu ────────────────────────────────────────────── */
 
-export function ContextMenu({ items, width = DEFAULT_WIDTH, className }: ContextMenuProps) {
-  const present = useIsPresent()
-  const groups = normalizeGroups(items)
-  const totalGroups = groups.length
-  const [openSubmenuKey, setOpenSubmenuKey] = useState<string | null>(null)
-  const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+export function ContextMenu({
+  items,
+  width = DEFAULT_WIDTH,
+  className,
+}: ContextMenuProps) {
+  const present = useIsPresent();
+  const groups = normalizeGroups(items);
+  const totalGroups = groups.length;
+  const [openSubmenuKey, setOpenSubmenuKey] = useState<string | null>(null);
+  const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const registerRowRef = useCallback(
     (key: string) => (element: HTMLButtonElement | null) => {
-      if (element) rowRefs.current.set(key, element)
-      else rowRefs.current.delete(key)
+      if (element) rowRefs.current.set(key, element);
+      else rowRefs.current.delete(key);
     },
     [],
-  )
+  );
 
-  let submenuItems: (MenuItem | MenuItem[])[] | null = null
+  let submenuItems: (MenuItem | MenuItem[])[] | null = null;
   if (openSubmenuKey) {
-    const [groupIndex, itemIndex] = openSubmenuKey.split('-').map(Number)
-    submenuItems = groups[groupIndex]?.[itemIndex]?.submenu ?? null
+    const [groupIndex, itemIndex] = openSubmenuKey.split("-").map(Number);
+    submenuItems = groups[groupIndex]?.[itemIndex]?.submenu ?? null;
   }
-  const submenuAnchor = openSubmenuKey ? rowRefs.current.get(openSubmenuKey) : null
+  const submenuAnchor = openSubmenuKey
+    ? rowRefs.current.get(openSubmenuKey)
+    : null;
 
   return (
     <>
       <GlassContainer
         borderRadius={radii.xl}
         direction="column"
-        className={`context-menu ${className ?? ''}`}
+        className={`context-menu ${className ?? ""}`}
         role="menu"
       >
         <div className="glass-surface__content">
@@ -153,22 +170,27 @@ export function ContextMenu({ items, width = DEFAULT_WIDTH, className }: Context
               role="group"
               key={gi}
               style={{
-                width: width === 'auto' ? undefined : width,
-                minWidth: width === 'auto' ? 140 : undefined,
+                width: width === "auto" ? undefined : width,
+                minWidth: width === "auto" ? 140 : undefined,
               }}
             >
               {gi > 0 && <GlassDivider direction="column" />}
               {group.map((item, ii) => {
-                const key = `${gi}-${ii}`
+                const key = `${gi}-${ii}`;
                 return (
                   <MenuRow
                     key={key}
                     item={item}
-                    pillRadius={pillRadiusFor(ii, group.length, gi === 0, gi === totalGroups - 1)}
+                    pillRadius={pillRadiusFor(
+                      ii,
+                      group.length,
+                      gi === 0,
+                      gi === totalGroups - 1,
+                    )}
                     rowRef={registerRowRef(key)}
                     onSubmenuOpen={() => setOpenSubmenuKey(key)}
                   />
-                )
+                );
               })}
             </div>
           ))}
@@ -189,5 +211,5 @@ export function ContextMenu({ items, width = DEFAULT_WIDTH, className }: Context
         )}
       </AnimatePresence>
     </>
-  )
+  );
 }

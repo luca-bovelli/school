@@ -391,69 +391,6 @@
   z-index: 30;
   font-size: 13px;
 }
-.notebook-sheet {
-  position: fixed;
-  left: auto;
-  right: 20px;
-  top: 92px;
-  bottom: 24px;
-  margin: 0;
-  width: min(420px, calc(100vw - 40px));
-  max-width: none;
-  max-height: calc(100dvh - 116px);
-  padding: 0;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 30px;
-  background: var(--surface);
-  color: var(--primary);
-  font-family: var(--font-sans);
-  font-size: 17px;
-  line-height: 1.4;
-  box-shadow: 0 20px 100px rgb(0 0 0 / 60%);
-  overflow: hidden;
-  transform-origin: bottom center;
-  animation: none;
-}
-.notebook-sheet::backdrop {
-  background: rgb(0 0 0 / 26%);
-  backdrop-filter: blur(2px);
-}
-.sheet-grabber {
-  display: none;
-}
-.sheet-header {
-  height: 78px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding: 12px 20px 12px 24px;
-  border-bottom: 1px solid rgb(255 255 255 / 6%);
-}
-.sheet-header > span {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.2px;
-}
-.sheet-header .glass-surface__backdrop {
-  border-radius: 999px !important;
-}
-.sheet-header .glass-button__icon svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2;
-}
-.done-control {
-  color: var(--accent);
-}
-.sheet-content {
-  height: calc(100% - 78px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 20px 24px 28px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--separator) transparent;
-}
 .note-title-input {
   display: block;
   width: 100%;
@@ -497,9 +434,6 @@
   font-size: 12px;
   color: var(--muted);
   margin-top: 24px;
-}
-.editor-sheet .sheet-content {
-  padding-top: 18px;
 }
 .sheet-intro {
   font-size: 15px;
@@ -825,38 +759,6 @@
   background: var(--muted);
   transform: rotate(32deg);
 }
-@keyframes sheet-present {
-  from {
-    transform: translateX(calc(100% + 24px));
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-@keyframes sheet-present-mobile {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-@keyframes sheet-dismiss {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(calc(100% + 24px));
-  }
-}
-@keyframes sheet-dismiss-mobile {
-  from {
-    transform: translateY(var(--sheet-drag-offset, 0px));
-  }
-  to {
-    transform: translateY(100%);
-  }
-}
 @media (max-width: 700px) {
   .notebook-header {
     padding: calc(16px + env(safe-area-inset-top)) 18px 22px;
@@ -868,44 +770,6 @@
   }
   .notebook-identity > span {
     font-size: 11px;
-  }
-  .notebook-sheet {
-    left: 0;
-    right: 0;
-    top: auto;
-    bottom: 0;
-    width: 100%;
-    height: 85dvh;
-    max-height: calc(100dvh - 18px);
-    border-radius: 34px 34px 0 0;
-    border-inline: 0;
-    border-bottom: 0;
-    box-shadow: 0 -20px 90px #0008;
-  }
-  .notebook-sheet::backdrop {
-    background: rgb(0 0 0 / 45%);
-    backdrop-filter: blur(3px);
-  }
-  .sheet-grabber {
-    display: grid;
-    place-items: center;
-    height: 24px;
-    touch-action: none;
-    cursor: grab;
-  }
-  .sheet-grabber span {
-    height: 5px;
-    width: 36px;
-    background: var(--control-border);
-    border-radius: 4px;
-  }
-  .sheet-header {
-    height: 65px;
-    padding: 4px 17px 14px 24px;
-  }
-  .sheet-content {
-    height: calc(100% - 89px);
-    padding: 16px 24px calc(28px + env(safe-area-inset-bottom));
   }
   .history-controls {
     left: 18px;
@@ -967,9 +831,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .notebook-sheet {
-    animation: none;
-  }
   .graph-node.held .graph-node-face {
     transform: none;
   }
@@ -1189,20 +1050,10 @@
   stroke-width: 1.25;
 }
 .drop-notice,
-.notebook-sheet,
 .rename-input,
 .json-editor,
 .recovery-notice {
   border: 0;
-}
-.notebook-sheet {
-  border-radius: var(--radius-control);
-}
-.sheet-header {
-  border-bottom: 0;
-}
-.sheet-header .glass-surface__backdrop {
-  border-radius: var(--radius-control) !important;
 }
 .native-search,
 .rename-input,
@@ -1231,11 +1082,6 @@
     grid-row: 2;
     justify-self: end;
   }
-  .notebook-sheet {
-    border-radius: var(--radius-control) var(--radius-control) 0 0;
-  }
-}
-@media (prefers-contrast: more) {
 }
 
 /* One horizontal strip at every viewport width. */
@@ -1326,19 +1172,6 @@
   background: #000;
 }
 /* Keep long panels within the dialog so their final rows can scroll into view. */
-.notebook-sheet[open] {
-  display: flex;
-  flex-direction: column;
-}
-.sheet-header,
-.sheet-grabber {
-  flex-shrink: 0;
-}
-.sheet-content {
-  height: auto;
-  min-height: 0;
-  flex: 1 1 auto;
-}
 
 /* Use the same compact picker appearance in WebKit and Chromium. */
 .settings-list select {
@@ -1398,20 +1231,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.notebook-sheet {
-  top: 24px;
-  bottom: 24px;
-  margin-block: auto;
-  max-height: calc(100dvh - 48px);
-  overflow: visible;
-  isolation: isolate;
-}
-.sheet-header {
-  border-radius: var(--radius-control) var(--radius-control) 0 0;
-}
-.sheet-content {
-  border-radius: 0 0 var(--radius-control) var(--radius-control);
-}
 .shortcut-icon {
   width: 16px;
   height: 16px;
@@ -1424,41 +1243,10 @@
   align-items: center;
   gap: 5px;
 }
-@media (max-width: 700px) {
-  .notebook-sheet {
-    top: auto;
-    bottom: 0;
-    margin: 0;
-    max-height: calc(100dvh - 18px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .graph-contour.active {
     animation: none;
   }
-}
-
-.modal-shader-background {
-  display: none;
-  position: absolute;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  z-index: -1;
-  pointer-events: none;
-}
-.notebook-sheet[data-progressive-blur="true"] > .modal-shader-background {
-  display: block;
-}
-.notebook-sheet[data-progressive-blur="true"]::backdrop {
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.notebook-sheet::backdrop {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  background: rgb(0 0 0 / 32%);
 }
 
 /* Keep arrow tips and the native stroke within the same clearance envelope. */
@@ -1472,27 +1260,6 @@
 }
 [data-squircle]::after {
   clip-path: var(--squircle-after);
-}
-.notebook-sheet[data-squircle] {
-  background: transparent;
-  box-shadow: none;
-}
-.sheet-surface {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  filter: drop-shadow(-16px 12px 32px rgb(0 0 0 / 65%))
-    drop-shadow(0 6px 12px rgb(0 0 0 / 40%));
-}
-.sheet-surface__fill {
-  position: absolute;
-  inset: 0;
-  background: var(--surface);
-  clip-path: var(--squircle-path);
-}
-.notebook-sheet > .modal-shader-background {
-  z-index: -2;
 }
 .notebook-menu {
   filter: drop-shadow(0 12px 28px rgb(0 0 0 / 60%));
@@ -1540,76 +1307,10 @@
 .graph-group {
   transform-box: view-box;
 }
-@media (max-width: 700px) {
-  .notebook-sheet {
-    border-radius: var(--radius-control) var(--radius-control) 0 0;
-
-    /* Safe-area padding belongs inside the content, so the surface reaches the edge. */
-    padding-bottom: 0;
-  }
-  .sheet-content {
-    border-radius: 0;
-  }
-}
 
 /* The modal host and progressive backdrop stay fixed; only this panel moves. */
-.sheet-panel {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  width: 100%;
-  border-radius: inherit;
-  isolation: isolate;
-}
-.notebook-sheet[open] > .sheet-panel {
-  animation: sheet-present 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.notebook-sheet[open] > .sheet-panel[data-closing] {
-  animation-name: sheet-dismiss;
-  animation-duration: 240ms;
-}
-.sheet-panel[data-dragging] {
-  animation: none !important;
-}
-.notebook-sheet > .modal-shader-background {
-  position: fixed;
-  inset: 0;
-}
-.sheet-header {
-  position: relative;
-  z-index: 1;
-  overflow: visible;
-  clip-path: none !important;
-}
 @media (max-width: 700px) {
-  .notebook-sheet {
-    bottom: 0;
-  }
-  .notebook-sheet[open] > .sheet-panel {
-    animation-name: sheet-present-mobile;
-  }
-  .notebook-sheet[open] > .sheet-panel[data-closing] {
-    animation-name: sheet-dismiss-mobile;
-  }
-  .sheet-header {
-    height: 89px;
-    padding-top: 28px;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .sheet-grabber {
-    position: absolute;
-    inset: 0 0 auto;
-  }
   /* The panel extends behind the keyboard; its content can scroll above it. */
-  .sheet-content {
-    padding-bottom: calc(
-      28px + env(safe-area-inset-bottom) + var(--keyboard-offset, 0px)
-    );
-  }
 }
 @media (hover: none), (pointer: coarse) {
   .notebook-app kbd,
@@ -1621,8 +1322,36 @@
     display: none;
   }
 }
+
+/* The graph owns a stable layout viewport; overlay animation never sizes its content. */
+.notebook-app {
+  height: 100lvh;
+  bottom: auto;
+}
+.graph-canvas {
+  contain: layout;
+}
+.notebook-toolbar {
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+.notebook-app[data-sheet-visible] .notebook-toolbar {
+  transform: translate(-50%, calc(100% + 32px + env(safe-area-inset-bottom)));
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .notebook-sheet[open] > .sheet-panel {
-    animation: none;
+  .notebook-toolbar {
+    transition: none;
   }
+}
+
+.notebook-app.is-embedded {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+}
+
+.graph-canvas:focus-visible {
+  outline: none;
 }

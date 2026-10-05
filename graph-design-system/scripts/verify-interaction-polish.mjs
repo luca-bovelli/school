@@ -223,7 +223,7 @@ async function fixture(page) {
   await page.waitForFunction(
     () =>
       notebookDebug.request === null &&
-      !document.querySelector(".notebook-menu, .notebook-sheet"),
+      !document.querySelector(".notebook-menu, .ds-sheet"),
   );
 }
 async function frames(page, count = 10) {
@@ -362,8 +362,7 @@ try {
     });
     await page.waitForFunction(
       () =>
-        document.querySelector(".notebook-sheet")?.dataset.progressiveBlur ===
-        "true",
+        document.querySelector(".ds-sheet")?.dataset.progressiveBlur === "true",
     );
     await frames(page, 6);
     const after = await page
@@ -383,7 +382,7 @@ try {
         )),
       { before, after },
     );
-    const animation = await page.locator(".notebook-sheet").evaluate((p) => ({
+    const animation = await page.locator(".ds-sheet").evaluate((p) => ({
       name: getComputedStyle(p.querySelector(".sheet-panel")).animationName,
       duration: getComputedStyle(p.querySelector(".sheet-panel"))
         .animationDuration,
@@ -646,7 +645,7 @@ try {
   );
   await mobile.evaluate(() => notebookDebug.show({ kind: "physics" }));
   await frames(mobile, 20);
-  const sheet = await mobile.locator(".notebook-sheet").evaluate((p) => {
+  const sheet = await mobile.locator(".ds-sheet").evaluate((p) => {
     const r = p.getBoundingClientRect(),
       s = getComputedStyle(p);
     return {
@@ -728,8 +727,7 @@ try {
           probe: window.__pressProbe,
           scales: [...notebookDebug.visualScales],
           hit: hit?.outerHTML.slice(0, 250),
-          menus: document.querySelectorAll(".notebook-menu, .notebook-sheet")
-            .length,
+          menus: document.querySelectorAll(".notebook-menu, .ds-sheet").length,
         };
       })
       .catch(() => null);

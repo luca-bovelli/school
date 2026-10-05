@@ -1,6 +1,23 @@
 # Verification — 2026-10-05
 
-## Release during group preview and review — 2026-10-05
+## Public deployment
+
+The current editor is live at [luca-graph-notebook.netlify.app](https://luca-graph-notebook.netlify.app). Deploy ID: `6ac3619f4e8e617c3234252a`. Production JS SHA-256: `efdda53eb2bdaa31cab9a1415e27c399350f2b0a397a2816e2f5819dc7f145d1`. Production CSS SHA-256: `3a6e529dbf24c46972012f6948e1456cdc939fb05065efed8e6139c0e4c15228`. Published asset bytes and immutable caching were verified against the local tested build. Live Chromium and WebKit checks pass for create, Tiptap export, saved-document reload and neutral preferences focus. Development diagnostics are absent from production.
+
+## Tiptap model, reusable UI and modal isolation — 2026-10-05
+
+- Strict TypeScript, formatting and ESM/declaration builds pass.
+- 96 model/controller checks and 13 document checks pass, including actual Tiptap schema validation, rich text/metadata preservation, multiple graphs, migration, atomic capacity failures and cache cleanup.
+- 96 desktop/touch flow checks pass across Chromium and WebKit. Both engines also pass modal checks including unchanged camera/layout through four animation stages, continuous blur progress, coordinated toolbar exit, neutral close controls and mobile bottom-edge coverage.
+- Library checks cover server import/rendering, per-instance SVG IDs and focus, quoted model IDs, modal isolation, Strict Mode cleanup and unmounting either editor.
+- Four context-loss/recovery checks pass per engine. The approved optical material parameters are unchanged.
+- Seventeen modal/isolation screenshots were captured and representative Chromium/WebKit desktop/mobile frames inspected. [Current screenshot catalogue](http://127.0.0.1:4178/qa/current/index.html) records its exact capture-build hash. The later server-snapshot addition does not change client visuals.
+- The performance lab successfully produces three reports at 50/150 objects with glass/modal on and off. These headless SwiftShader runs verify the harness; they are not hardware performance baselines. Reports are in `preview/qa/performance/`.
+- Clear canvas preserves surrounding text, document attributes and other graph blocks; undo restores the exact original document.
+- Production separates JS/CSS into content-hashed assets with immutable caching. Device saves migrate to Tiptap JSON without deleting legacy saves. Text formatting is retained until a note's plaintext body is edited.
+- Physical iPhone keyboard/gesture checks, native GPU profiling and a comprehensive accessibility audit remain outstanding. Structural cleanup does not establish those results.
+
+## Historical review-only pass — 2026-10-05
 
 - Current local build SHA-256: `0341d3739cdcb6c59bbc50c28298860a49b9e17e68f55595bc5889d5cc2c7cec`.
 - Releasing during an active entry or departure preview commits the new parent immediately, without moving the dropped object. Holding continues to use the 500ms dwell. Cancelled candidates and exact undo are preserved.

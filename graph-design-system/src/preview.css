@@ -49,11 +49,11 @@ body {
   color: var(--muted);
   position: relative;
 }
-.site-header nav button[aria-pressed='true'] {
+.site-header nav button[aria-pressed="true"] {
   color: var(--primary);
 }
-.site-header nav button[aria-pressed='true']::after {
-  content: '';
+.site-header nav button[aria-pressed="true"]::after {
+  content: "";
   position: absolute;
   height: 2px;
   width: 12px;

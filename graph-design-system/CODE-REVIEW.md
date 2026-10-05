@@ -1,6 +1,14 @@
 # Code review — Graph Notes
 
-Reviewed 2026-10-05. This is a review and proposed work plan, not an optimization or refactor implementation. The only application behavior changed in this pass is release during a group preview.
+Reviewed 2026-10-05. The findings below preserve the original review evidence. The subsequent implementation addresses the correctness and reusable-package boundaries described here.
+
+## Implementation status
+
+Implemented: canonical typed model and atomic limits; Tiptap JSON/schema/migration; scoped materials, portals and active-editor shortcuts; safe DOM/SVG IDs; memoized canvas subscriptions and text measurements; cached hierarchy lookup; deleted-object cache pruning; lazy renderer signatures; 2D atlas packing and transactional GPU cleanup; extracted panels and generic Sheet; shared geometry tokens; ESM/declaration exports; locked dependencies, formatting, CI and an opt-in performance harness. The modal now uses explicit geometry/progress and never changes background layout.
+
+Still subject to measured follow-up: settled simulation sleep, broad-phase physics, repeated hull/endpoint calculations, worker boundaries, atlas paging/memory budgets, GPU timing, comprehensive accessibility review and physical iPhone profiling. These are not claimed solved by structural cleanup. See [architecture](ARCHITECTURE.md) and [verification](VERIFICATION.md).
+
+## Original review
 
 ## Verdict and evidence
 

@@ -1,10 +1,10 @@
 import squircle from "../../shapes/squircle.glsl";
-import geometry from "./shaders/geometry.glsl";
-import optics from "./shaders/optics.glsl";
-import frosting from "./shaders/frosting.glsl";
-import material from "./shaders/material.glsl";
 import { colourSpace } from "./commonShaders";
 import { GLASS_PRESET as preset } from "./preset";
+import frosting from "./shaders/frosting.glsl";
+import geometry from "./shaders/geometry.glsl";
+import material from "./shaders/material.glsl";
+import optics from "./shaders/optics.glsl";
 
 const float = (value: number) =>
   Number.isInteger(value) ? value.toFixed(1) : String(value);

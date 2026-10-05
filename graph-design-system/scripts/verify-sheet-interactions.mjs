@@ -111,8 +111,7 @@ async function sheetProbe(page, mobile) {
   await page.waitForSelector(".sheet-panel");
   await page.waitForFunction(
     () =>
-      document.querySelector(".notebook-sheet")?.dataset.progressiveBlur ===
-      "true",
+      document.querySelector(".ds-sheet")?.dataset.progressiveBlur === "true",
   );
   await page.evaluate(() => {
     const a = document.querySelector(".sheet-panel").getAnimations()[0];
@@ -285,7 +284,7 @@ try {
   await page.evaluate(() => notebookDebug.show(null));
   await sheetProbe(page, false);
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.waitForSelector(".notebook-sheet", { state: "detached" });
+  await page.waitForSelector(".ds-sheet", { state: "detached" });
   check("Close completes the desktop slide-out", true);
   await page.evaluate(() => notebookDebug.toast("Saved"));
   const toast = await page.locator(".notebook-toast").boundingBox();
@@ -330,7 +329,7 @@ try {
     v.dispatchEvent(new Event("resize"));
   });
   await frames(phone, 4);
-  const keyboard = await phone.locator(".notebook-sheet").evaluate((p) => ({
+  const keyboard = await phone.locator(".ds-sheet").evaluate((p) => ({
     bottom: p.getBoundingClientRect().bottom,
     panelBottom: p.querySelector(".sheet-panel").getBoundingClientRect().bottom,
     outerPadding: getComputedStyle(p).paddingBottom,
@@ -392,7 +391,7 @@ try {
       touchPoints: [],
     });
   else await phone.mouse.up();
-  await phone.waitForSelector(".notebook-sheet", { state: "detached" });
+  await phone.waitForSelector(".ds-sheet", { state: "detached" });
   check("Dragging the full header down dismisses the sheet", true);
   await phone.evaluate(() => {
     notebookDebug.select(["a"]);

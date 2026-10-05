@@ -12,7 +12,14 @@ await fs.mkdir(path.join(root, "preview"), { recursive: true });
 const font = await fs.readFile(
   path.join(root, "assets", "montserrat-latin.woff2"),
 );
-const tokens = await fs.readFile(path.join(root, "src", "tokens.css"), "utf8");
+await import("./generate-geometry.mjs");
+const geometryCSS = await fs.readFile(
+  path.join(root, "src/design/geometry.css"),
+  "utf8",
+);
+const tokens = (
+  await fs.readFile(path.join(root, "src", "tokens.css"), "utf8")
+).replace(/@import\s+['"]\.\/design\/geometry\.css['"];?/, geometryCSS);
 const theme = await fs.readFile(path.join(root, "src", "theme.css"), "utf8");
 const materialCSS = await fs.readFile(
   path.join(root, "src/materials/glass/material.css"),
@@ -72,14 +79,16 @@ const css =
     .replace(/@font-face[^}]+}/, fontCss)
     .replace(/@import\s+['"]\.\/materials\/glass\/material\.css['"];?/g, "") +
   "\n" +
-  materialCSS;
+  materialCSS +
+  "\n" +
+  (await fs.readFile(path.join(root, "src/primitives/sheet.css"), "utf8"));
 const bundle = result.outputFiles[0].text.replaceAll("</script", "<\\/script");
 const html =
   '<!doctype html><html lang="en" data-theme="graph-dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>Graph notes — Design system</title><style>' +
   css +
   "\n" +
   galleryCSS +
-  '</style></head><body><div id="root"></div><script>' +
+  '</style></head><body data-graph-ui><div id="root"></div><script>' +
   bundle +
   "</script></body></html>";
 await fs.writeFile(path.join(root, "preview", "index.html"), html);
@@ -121,7 +130,10 @@ const notebookBuild = await esbuild.build({
   target: ["es2022"],
   jsx: "automatic",
   nodePaths: [moduleRoot],
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    __GRAPH_DEBUG__: process.argv.includes("--production") ? "false" : "true",
+  },
 });
 const notebookCSS = await fs.readFile(
   path.join(root, "src/notebook/notebook.css"),
@@ -137,7 +149,7 @@ const appHTML =
   appCSS +
   "\n" +
   notebookCSS +
-  '</style></head><body><div id="root"></div><script>' +
+  '</style></head><body data-graph-ui><div id="root"></div><script>' +
   notebookJS +
   "</script></body></html>";
 await fs.writeFile(path.join(root, "graph-notebook-dark.html"), appHTML);
@@ -147,3 +159,15 @@ await fs.writeFile(
 );
 await fs.writeFile(path.join(root, "preview/index.html"), appHTML);
 console.log("Built React Graph Notes and component library.");
+
+await fs.mkdir(path.join(root, "preview/glass-lab"), { recursive: true });
+await fs.copyFile(
+  path.join(root, "dev/glass-lab/index.html"),
+  path.join(root, "preview/glass-lab/index.html"),
+);
+
+await fs.mkdir(path.join(root, "preview/performance"), { recursive: true });
+await fs.copyFile(
+  path.join(root, "dev/performance/index.html"),
+  path.join(root, "preview/performance/index.html"),
+);

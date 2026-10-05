@@ -1,24 +1,35 @@
-import { spawn } from 'node:child_process'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-const directory = path.dirname(fileURLToPath(import.meta.url))
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const directory = path.dirname(fileURLToPath(import.meta.url));
 for (const script of [
-  'typecheck.mjs',
-  'verify-model.mjs',
-  'verify-notebook.mjs',
-  'verify-gallery.mjs',
+  "typecheck.mjs",
+  "verify-model.mjs",
+  "verify-document.mjs",
+  "verify-library.mjs",
+  "verify-notebook.mjs",
+  "verify-webkit.mjs",
+  ["verify-overlays.mjs", "chromium"],
+  ["verify-overlays.mjs", "webkit"],
+  ["verify-context-recovery.mjs", "chromium"],
+  ["verify-context-recovery.mjs", "webkit"],
 ]) {
   const exitCode = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(directory, script)], {
-      env: process.env,
-      stdio: 'inherit',
-      windowsHide: true,
-    })
-    child.on('error', reject)
-    child.on('exit', resolve)
-  })
+    const [name, ...args] = Array.isArray(script) ? script : [script];
+    const child = spawn(
+      process.execPath,
+      [path.join(directory, name), ...args],
+      {
+        env: process.env,
+        stdio: "inherit",
+        windowsHide: true,
+      },
+    );
+    child.on("error", reject);
+    child.on("exit", resolve);
+  });
   if (exitCode) {
-    process.exitCode = exitCode
-    break
+    process.exitCode = exitCode;
+    break;
   }
 }

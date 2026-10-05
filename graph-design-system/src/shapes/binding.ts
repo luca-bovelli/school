@@ -114,10 +114,13 @@ export function attachSquircleShapes(root: HTMLElement) {
         !(host instanceof HTMLElement) ||
         host.matches(
           "canvas,.sheet-panel,.sheet-header,.sheet-surface,.sheet-surface__fill,.notebook-menu",
-        ) ||
-        bound.has(host)
+        )
       )
         continue;
+      if (bound.has(host)) {
+        update(host);
+        continue;
+      }
       const style = getComputedStyle(host);
       if (parseFloat(style.borderTopLeftRadius) <= 0) continue;
       bound.set(host, { clip: host.style.clipPath, key: "" });

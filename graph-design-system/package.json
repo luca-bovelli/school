@@ -3,15 +3,29 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Co-Student controls, adapted for a pure black graph notebook.",
+  "description": "Graph Notes editor and reusable liquid glass UI",
   "exports": {
-    ".": "./src/index.ts",
-    "./theme.css": "./src/theme.css",
-    "./graph-theme.css": "./src/graph-theme.css",
-    "./notebook": "./src/notebook/index.ts",
-    "./notebook.css": "./src/notebook/notebook.css",
-    "./glass.css": "./src/materials/glass/material.css",
-    "./glass": "./src/materials/glass/index.ts"
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./notebook": {
+      "types": "./lib/types/notebook/index.d.ts",
+      "import": "./lib/notebook.js"
+    },
+    "./glass": {
+      "types": "./lib/types/materials/glass/index.d.ts",
+      "import": "./lib/glass.js"
+    },
+    "./tiptap": {
+      "types": "./lib/types/notebook/tiptap.d.ts",
+      "import": "./lib/tiptap.js"
+    },
+    "./theme.css": "./lib/theme.css",
+    "./notebook.css": "./lib/notebook.css",
+    "./glass.css": "./lib/materials/glass/material.css",
+    "./graph-theme.css": "./lib/graph-theme.css",
+    "./sheet.css": "./lib/sheet.css"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -27,21 +41,44 @@
     "verify:interaction-gallery": "node scripts/build-interaction-gallery.mjs",
     "verify:sheets": "node scripts/verify-sheet-interactions.mjs chromium && node scripts/verify-sheet-interactions.mjs webkit",
     "verify:sheet-gallery": "node scripts/build-sheet-gallery.mjs",
-    "build:netlify": "node scripts/build.mjs && node scripts/prepare-netlify.mjs",
+    "build:netlify": "node scripts/build.mjs --production && node scripts/prepare-netlify.mjs",
     "deploy:netlify": "node scripts/deploy-netlify.mjs",
-    "verify:netlify": "node scripts/verify-netlify-nesting.mjs chromium && node scripts/verify-netlify-nesting.mjs webkit"
+    "verify:netlify": "node scripts/verify-netlify-nesting.mjs chromium && node scripts/verify-netlify-nesting.mjs webkit",
+    "typecheck": "node scripts/typecheck.mjs",
+    "build:library": "node scripts/build-library.mjs",
+    "prepack": "npm run build:library",
+    "verify:document": "node scripts/verify-document.mjs",
+    "verify:overlays": "node scripts/verify-overlays.mjs chromium && node scripts/verify-overlays.mjs webkit",
+    "verify:library": "npm run build:library && node scripts/verify-library.mjs",
+    "format": "prettier --write src scripts dev package.json tsconfig.json",
+    "format:check": "prettier --check src scripts dev package.json tsconfig.json"
   },
   "peerDependencies": {
-    "react": "^19.1.1",
-    "react-dom": "^19.1.1",
+    "@tiptap/core": "^3.31.4",
+    "lucide-react": "^0.468.0",
     "motion": "^12.23.24",
-    "lucide-react": "^0.468.0"
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0",
-    "typescript": "^5.9.3",
+    "@tiptap/core": "3.31.4",
+    "@tiptap/starter-kit": "3.31.4",
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
-    "playwright": "1.62.1"
-  }
+    "esbuild": "^0.25.0",
+    "playwright": "1.62.1",
+    "postcss": "^8.5.28",
+    "prettier": "^3.9.9",
+    "typescript": "^5.9.3"
+  },
+  "peerDependenciesMeta": {
+    "@tiptap/core": {
+      "optional": true
+    }
+  },
+  "files": [
+    "lib",
+    "README.md",
+    "DOCUMENT-FORMAT.md"
+  ]
 }

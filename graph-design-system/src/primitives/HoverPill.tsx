@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { HoverState } from "./useHoverPill";
+import type { HoverState } from "./hoverGeometry";
 
 export interface HoverPillProps {
   hoverState: HoverState | null;

@@ -188,8 +188,8 @@ export function SearchSheet({
                       !c.selected.some(
                         (id) => c.document.objects[id].type === "group",
                       )) ||
-                    (label === "Undo" && !c.undoStack.length) ||
-                    (label === "Redo" && !c.redoStack.length) ||
+                    (label === "Undo" && !c.history.undoDepth) ||
+                    (label === "Redo" && !c.history.redoDepth) ||
                     (label === "Reverse connections" && !c.edges.length)
                   }
                 >

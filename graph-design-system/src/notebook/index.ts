@@ -27,3 +27,5 @@ export {
 export type { GraphDocument, JSONNode } from "./document";
 
 export { PerformanceRecorder } from "./performance";
+
+export { NotebookDocument } from "./NotebookDocument";

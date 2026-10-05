@@ -1,3 +1,6 @@
+import type { Extensions } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
+import { NotebookDocument } from "./NotebookDocument";
 import {
   assertGraphState,
   DOCUMENT_LIMITS,
@@ -39,8 +42,13 @@ export class NotebookController {
   /** Presentation-only feedback; never changes geometry used by physics or grouping. */
   visualScales = new Map<string, number>();
   edges: string[] = [];
-  undoStack: GraphState[] = [];
-  redoStack: GraphState[] = [];
+  readonly history: NotebookDocument;
+  get canUndo() {
+    return this.history.undoDepth > 0;
+  }
+  get canRedo() {
+    return this.history.redoDepth > 0;
+  }
   request: Request = null;
   message = "";
   messageUndo = false;
@@ -68,7 +76,11 @@ export class NotebookController {
   readonly profiler: PerformanceRecorder;
   constructor(
     storage?: StorageLike | null,
-    options: { storageKey?: string; profiler?: PerformanceRecorder } = {},
+    options: {
+      storageKey?: string;
+      profiler?: PerformanceRecorder;
+      textExtensions?: Extensions;
+    } = {},
   ) {
     this.profiler = options.profiler || new PerformanceRecorder();
     this.storageKey = options.storageKey || "graph-notebook-v2";
@@ -85,12 +97,14 @@ export class NotebookController {
     this.savingAvailable = !!this.storage;
     this.document = Model.sample();
     this.document.edges.e1.source = "g1";
+    let storedText: string | null = null;
     try {
       const raw =
         this.storage?.getItem(this.storageKey) ||
         (options.storageKey
           ? null
           : this.storage?.getItem("graph-notebook-v1"));
+      storedText = raw || null;
       if (raw)
         try {
           this.document = parseGraphDocument(raw);
@@ -99,6 +113,20 @@ export class NotebookController {
         }
     } catch {
       this.savingAvailable = false;
+    }
+    try {
+      this.history = new NotebookDocument(
+        toGraphDocument(this.document),
+        options.textExtensions,
+      );
+    } catch (error) {
+      if (!storedText) throw error;
+      this.rejectedSave = { text: storedText, error: (error as Error).message };
+      this.document = Model.sample();
+      this.history = new NotebookDocument(
+        toGraphDocument(this.document),
+        options.textExtensions,
+      );
     }
     this.engine = new NotebookEngine(this.document);
   }
@@ -167,10 +195,35 @@ export class NotebookController {
   }
   remember(before: GraphState) {
     if (JSON.stringify(before) === JSON.stringify(this.document)) return;
-    this.undoStack.push(before);
-    if (this.undoStack.length > 60) this.undoStack.shift();
-    this.redoStack = [];
+    this.history.commit(before, this.document);
     this.save();
+  }
+  resetHistory() {
+    this.history.reset(toGraphDocument(this.document));
+    this.publish();
+  }
+  applyTransaction(tr: Transaction) {
+    this.cancelGesture();
+    const next = this.history.dispatch(
+      tr,
+      this.document.graphId,
+      this.document,
+    );
+    this.document = next;
+    this.engine.doc = next;
+    this.engine.rebuild();
+    this.documentRevision++;
+    this.sanitize();
+    if (
+      this.request &&
+      "id" in this.request &&
+      this.request.id &&
+      !next.objects[this.request.id] &&
+      !next.edges[this.request.id]
+    )
+      this.request = null;
+    this.save();
+    this.publish();
   }
   command(change: () => void) {
     const before = this.snapshot();
@@ -209,17 +262,15 @@ export class NotebookController {
   }
   undo() {
     this.cancelGesture();
-    const next = this.undoStack.pop();
+    const next = this.history.undo(this.document.graphId);
     if (!next) return;
-    this.redoStack.push(this.snapshot());
     this.restore(next);
     this.toast("Undone");
   }
   redo() {
     this.cancelGesture();
-    const next = this.redoStack.pop();
+    const next = this.history.redo(this.document.graphId);
     if (!next) return;
-    this.undoStack.push(this.snapshot());
     this.restore(next);
     this.toast("Redone");
   }
@@ -646,9 +697,9 @@ export class NotebookController {
     try {
       const next = parseGraphDocument(text),
         before = this.snapshot();
+      this.history.commit(before, next);
       this.rejectedSave = null;
       this.restore(next);
-      this.remember(before);
       this.fit();
       this.toast("Graph imported", true);
       return true;
@@ -664,8 +715,8 @@ export class NotebookController {
     next.objects = {};
     next.edges = {};
     next.layout.positions = {};
+    this.history.commit(before, next);
     this.restore(next);
-    this.remember(before);
     this.fit();
     this.toast("Canvas cleared", true);
   }

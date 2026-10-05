@@ -157,8 +157,8 @@ async function record(page, state, caption, options = {}) {
             returnHulls: [...c.engine.returnHulls.keys()],
             hullBudgets: [...c.engine.hullBudgets],
             pinned: [...c.engine.pinned],
-            undo: c.undoStack.length,
-            redo: c.redoStack.length,
+            undo: c.history.undoDepth,
+            redo: c.history.redoDepth,
             camera: c.camera,
             liveSimulation: window.auditLiveTrace,
             liveInitial: window.auditLiveInitial,
@@ -229,8 +229,7 @@ async function fixture(page, grouped = false, live = false) {
       );
       c.camera = { x: innerWidth / 2, y: innerHeight / 2, z: 1 };
       c.selected = [];
-      c.undoStack = [];
-      c.redoStack = [];
+      c.resetHistory();
       c.message = "";
       window.auditStepOriginal ||= Object.getPrototypeOf(c.engine).step;
       c.engine.step = live ? window.auditStepOriginal : () => {};
@@ -385,7 +384,7 @@ async function timedGroup(page) {
     c.select(["a"]);
     c.reparent(null);
     c.show(null);
-    c.undoStack = [];
+    c.resetHistory();
     c.engine.rebuild();
     c.publish();
   });

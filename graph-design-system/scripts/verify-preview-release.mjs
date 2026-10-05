@@ -76,8 +76,7 @@ try {
         }),
       );
       c.camera = { x: 420, y: 320, z: 0.7 };
-      c.undoStack = [];
-      c.redoStack = [];
+      c.resetHistory();
       c.publish();
     }, entering);
     await frames();
@@ -135,7 +134,7 @@ try {
         parent: c.document.objects.a.parent,
         world: c.engine.center("a"),
         oldWorld: p,
-        history: c.undoStack.length,
+        history: c.history.undoDepth,
         budgets: c.engine.hullBudgets.size,
         returns: c.engine.returnHulls.size,
       };

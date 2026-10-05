@@ -4,6 +4,14 @@
 
 The current editor is live at [luca-graph-notebook.netlify.app](https://luca-graph-notebook.netlify.app). Deploy ID: `6ac391642dfa0ee2c5c31104`. Production JS SHA-256: `4ad655090e3da8ce557674e3b67c15e4ee49a7dc297f87967083a0040174feec`. Production CSS SHA-256: `032a7bc7e1323687553f4199cad25dbbeee22ef0f5cd3d14fee2898b8c44216c`. Published asset bytes and immutable caching were verified against the local tested build. Live Chromium and WebKit checks pass for create, Tiptap export, saved-document reload and neutral preferences focus. Development diagnostics are absent from production.
 
+## Unified Tiptap / ProseMirror history — 2026-10-05
+
+The graph editor now uses one immutable ProseMirror document and its history plugin, built from the Tiptap schema. Controller snapshot undo/redo stacks are removed. Native text edits and graph commands share one timeline; simulation positions never create undo events. Graph commands/drag/editing sessions have explicit event boundaries. Attribute/text delta steps retain untouched text nodes.
+
+Fourteen focused tests cover interleaved text/graph undo/redo, rapid independent edits, redo after physics updates, retained large text nodes, formatted note transactions, live position/velocity/UI preservation, explicit coordinate changes, immutable exported metadata, no-op redo retention, atomic unsupported-extension imports, saved-document quarantine, host-provided text extensions and invalid-transaction rollback. Existing 96 model and 13 document checks also pass. The full Chromium/WebKit suite covers visible toolbar history, editing sessions, connections, grouping, modal animation, pixel blur/shadow, Safari viewport regressions and context recovery. These remain automated browser checks, not physical-device performance evidence.
+
+Proposed workload-specific budgets are in [PERFORMANCE-GOALS.md](PERFORMANCE-GOALS.md). They are acceptance goals for the next performance phase; no hardware targets are claimed achieved by this migration.
+
 ## Safari toolbar and visible modal effects — 2026-10-05
 
 The preceding audit missed a stale `.notebook-sheet` exception after the reusable dialog adopted `.ds-sheet`. The shape binder clipped the full-screen progressive shader and panel shadow to the dialog boundary. Reading blur uniforms and activation flags did not establish visible output. The previous build now fails explicit pixel, viewport and keyboard regression checks.

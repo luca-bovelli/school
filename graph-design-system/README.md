@@ -19,13 +19,15 @@ npm run verify
 npm run format:check
 ```
 
-`npm run verify` covers types, model commands, Tiptap schemas/migration, two embedded editors, desktop/touch flows, modal animation in Chromium/WebKit, and WebGL context recovery. Screenshots and reports go to `preview/qa/`. `verify:glass`, `verify:sheets` and the historical visual suites provide additional focused checks; historical fixtures may describe earlier design revisions.
+`npm run verify` covers types, model commands, Tiptap schemas/migration and unified text/graph history, two embedded editors, desktop/touch flows, modal animation in Chromium/WebKit, and WebGL context recovery. Screenshots and reports go to `preview/qa/`. `verify:glass`, `verify:sheets` and the historical visual suites provide additional focused checks; historical fixtures may describe earlier design revisions.
 
 ## Document format
 
 Saved/exported data is Tiptap JSON: a `doc` containing ordinary text blocks and a custom `graph` block. Graph children use `graphNode`, `graphGroup`, and `graphEdge`. Notes contain standard rich text blocks, including text marks. Groups nest their objects; edges reference stable IDs. The editor uses a typed spatial index internally and preserves other document blocks during editing.
 
 [Document format and migration](DOCUMENT-FORMAT.md) specifies the schema, limits and multiple-graph behavior. Existing version-1 saves migrate automatically into `graph-notebook-v2`; the original save stays intact. Invalid loads remain recoverable. The current note UI edits plain text; unchanged text retains imported formatting, while a text edit replaces that note's body with paragraphs.
+
+Graph commands and native text transactions share a ProseMirror document/history built from Tiptap extensions. Each completed drag or editing session is one undo step; physics and previews do not create history. Custom text extensions can be supplied by a host. See [architecture](ARCHITECTURE.md) and the proposed [performance goals](PERFORMANCE-GOALS.md).
 
 ## Reuse
 

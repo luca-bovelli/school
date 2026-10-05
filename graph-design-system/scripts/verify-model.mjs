@@ -194,8 +194,7 @@ const fresh = () => {
       settings: Model.defaults,
     }),
   );
-  c.undoStack = [];
-  c.redoStack = [];
+  c.resetHistory();
   return c;
 };
 const pointer = (pointerId = 1, other = {}) => ({
@@ -281,7 +280,7 @@ c.cancelGesture();
 check(
   "Drag cancellation restores exact layout and no history",
   c.exportJSON() === doc &&
-    !c.undoStack.length &&
+    !c.history.undoDepth &&
     !c.engine.pinned.size &&
     !c.gesture,
 );
@@ -290,7 +289,7 @@ c.select(["a"]);
 c.down(pointer(), [340, 400], { object: "a" });
 c.move(1, [420, 470]);
 c.up(1, [420, 470]);
-check("Drag is one transaction", c.undoStack.length === 1);
+check("Drag is one transaction", c.history.undoDepth === 1);
 c.undo();
 check(
   "Undo restores exact layout before physics resumes",
@@ -307,7 +306,7 @@ const count = Object.keys(c.document.objects).length,
   id = c.addNote("Connected", "Body", [0, 100], null, "a");
 check(
   "Connected creation writes note and edge as one action",
-  c.undoStack.length === 1 &&
+  c.history.undoDepth === 1 &&
     Object.values(c.document.edges).some(
       (e) => e.target === id && e.source === "a",
     ),
@@ -323,7 +322,7 @@ c.connect("a", "b");
 c.connect("a", "b");
 check(
   "Repeated connection is idempotent",
-  Object.keys(c.document.edges).length === 1 && c.undoStack.length === 1,
+  Object.keys(c.document.edges).length === 1 && c.history.undoDepth === 1,
 );
 c = fresh();
 c.select(["a", "b"]);
@@ -360,7 +359,7 @@ c.select(["a", "b"]);
 c.group();
 const groupRoot = c.selected[0];
 c.show(null);
-const history = c.undoStack.length;
+const history = c.history.undoDepth;
 c.duplicate();
 const clone = c.selected[0],
   children = Model.children(c.document, clone);
@@ -371,7 +370,7 @@ check(
     Object.values(c.document.edges).some(
       (e) => children.includes(e.source) && children.includes(e.target),
     ) &&
-    c.undoStack.length === history + 1,
+    c.history.undoDepth === history + 1,
 );
 c.undo();
 check(
@@ -403,7 +402,7 @@ release();
 await cutting;
 check(
   "Asynchronous cut removes original selection only",
-  !c.document.objects.a && !!c.document.objects.b && c.undoStack.length === 1,
+  !c.document.objects.a && !!c.document.objects.b && c.history.undoDepth === 1,
 );
 c.undo();
 check("Cut undo restores original subtree", !!c.document.objects.a);
@@ -419,7 +418,7 @@ check(
   !!pasted &&
     pasted !== "a" &&
     c.document.objects[pasted].label === "Alpha" &&
-    c.undoStack.length === 1,
+    c.history.undoDepth === 1,
 );
 const stable = c.exportJSON();
 clipboard = "{bad";
@@ -556,7 +555,7 @@ c.writeNoteDraft(draft, "Live note", "More text");
 c.save();
 check(
   "Draft saves note and connection without fragmenting history",
-  !c.undoStack.length &&
+  !c.history.undoDepth &&
     JSON.parse(store.value).content[0].content.some(
       (node) =>
         node.attrs.id === draft &&
@@ -564,7 +563,7 @@ check(
     ),
 );
 c.finishNoteDraft(draftBefore, draft);
-check("Whole editing session is one undo step", c.undoStack.length === 1);
+check("Whole editing session is one undo step", c.history.undoDepth === 1);
 c.undo();
 check(
   "Draft undo restores entire original graph",
@@ -577,7 +576,7 @@ c.writeNoteDraft(emptyDraft, "", "");
 c.finishNoteDraft(emptyBefore, emptyDraft, true);
 check(
   "Discarding a cleared new draft leaves no empty note or history",
-  Object.keys(c.document.objects).length === 2 && !c.undoStack.length,
+  Object.keys(c.document.objects).length === 2 && !c.history.undoDepth,
 );
 
 {
@@ -589,7 +588,7 @@ check(
     c.select(["a", "b"]);
     c.group();
     c.show(null);
-    c.undoStack = [];
+    c.resetHistory();
     return c;
   };
   const length = (points) =>
@@ -1020,7 +1019,7 @@ check(
     n.document.objects[group].label === "",
   );
   n.connect(group, "b");
-  const before = n.snapshot(),
+  const before = n.exportJSON(),
     world = Model.world(n.document, "b");
   n.select(["b"]);
   n.reparent(group);
@@ -1033,7 +1032,7 @@ check(
   n.undo();
   check(
     "Undo restores the removed group connection and membership",
-    JSON.stringify(n.document) === JSON.stringify(before),
+    n.exportJSON() === before,
   );
   n.select([group]);
   n.ungroup();
@@ -1051,7 +1050,7 @@ check(
   n.undo();
   check(
     "Ungroup undo restores its group and connections",
-    JSON.stringify(n.document) === JSON.stringify(before),
+    n.exportJSON() === before,
   );
 }
 await fs.writeFile(

@@ -30,6 +30,8 @@ await build({
     "motion/*",
     "lucide-react",
     "@tiptap/core",
+    "@tiptap/pm/*",
+    "@tiptap/starter-kit",
   ],
 });
 await new Promise((resolve, reject) => {

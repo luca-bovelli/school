@@ -6,6 +6,7 @@ for (const script of [
   "typecheck.mjs",
   "verify-model.mjs",
   "verify-document.mjs",
+  "verify-history.mjs",
   ["verify-library.mjs", "chromium"],
   ["verify-library.mjs", "webkit"],
   "verify-notebook.mjs",

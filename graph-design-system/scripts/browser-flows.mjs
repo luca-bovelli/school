@@ -70,8 +70,7 @@ export async function runBrowser(name) {
         };
       }
       c.engine.step = () => {};
-      c.undoStack = [];
-      c.redoStack = [];
+      c.resetHistory();
       c.message = "";
       c.select();
       c.publish();
@@ -286,7 +285,7 @@ export async function runBrowser(name) {
           Object.keys(c.document.objects).length === 4 &&
           c.selected[0] !== "a" &&
           c.document.objects[c.selected[0]].label === "Alpha" &&
-          c.undoStack.length === 1
+          c.history.undoDepth === 1
         );
       }),
     );
@@ -513,7 +512,7 @@ export async function runBrowser(name) {
         () =>
           window.notebookDebug.document.objects.a.content ===
             "Changed note content" &&
-          window.notebookDebug.undoStack.length === 1,
+          window.notebookDebug.history.undoDepth === 1,
       ),
     );
     await fixture(page);
@@ -765,6 +764,13 @@ export async function runBrowser(name) {
       b = await point(phone, "b");
     await touch("touchStart", a);
     await phone.waitForTimeout(520);
+    // This is a functional gesture check, not a hardware timer-latency benchmark.
+    // Synthetic WebKit input can overtake throttled timer callbacks.
+    await phone.waitForFunction(
+      () => window.notebookDebug.gesture?.held,
+      undefined,
+      { timeout: 3000 },
+    );
     check(
       "Long press lifts the node and arms a connection",
       await phone.evaluate(
@@ -787,6 +793,13 @@ export async function runBrowser(name) {
     const ap = await point(phone, "a");
     await touch("touchStart", ap);
     await phone.waitForTimeout(520);
+    // This is a functional gesture check, not a hardware timer-latency benchmark.
+    // Synthetic WebKit input can overtake throttled timer callbacks.
+    await phone.waitForFunction(
+      () => window.notebookDebug.gesture?.held,
+      undefined,
+      { timeout: 3000 },
+    );
     await touch("touchEnd", ap);
     await phone.waitForTimeout(180);
     check(

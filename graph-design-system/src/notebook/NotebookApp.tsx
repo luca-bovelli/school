@@ -464,13 +464,13 @@ export function NotebookApp({
                   {
                     icon: Undo2,
                     label: "Undo",
-                    disabled: !c.undoStack.length,
+                    disabled: !c.history.undoDepth,
                     onClick: () => c.undo(),
                   },
                   {
                     icon: Redo2,
                     label: "Redo",
-                    disabled: !c.redoStack.length,
+                    disabled: !c.history.redoDepth,
                     onClick: () => c.redo(),
                   },
                 ]}

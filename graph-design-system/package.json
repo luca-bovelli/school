@@ -53,14 +53,17 @@
     "verify:overlays": "node scripts/verify-overlays.mjs chromium && node scripts/verify-overlays.mjs webkit",
     "verify:library": "npm run build:library && node scripts/verify-library.mjs chromium && node scripts/verify-library.mjs webkit",
     "format": "prettier --write src scripts dev package.json tsconfig.json",
-    "format:check": "prettier --check src scripts dev package.json tsconfig.json"
+    "format:check": "prettier --check src scripts dev package.json tsconfig.json",
+    "verify:history": "node scripts/verify-history.mjs"
   },
   "peerDependencies": {
     "@tiptap/core": "^3.31.4",
     "lucide-react": "^0.468.0",
     "motion": "^12.23.24",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "@tiptap/pm": "^3.31.4",
+    "@tiptap/starter-kit": "^3.31.4"
   },
   "devDependencies": {
     "@tiptap/core": "3.31.4",
@@ -71,10 +74,17 @@
     "playwright": "1.62.1",
     "postcss": "^8.5.28",
     "prettier": "^3.9.9",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@tiptap/pm": "3.31.4"
   },
   "peerDependenciesMeta": {
     "@tiptap/core": {
+      "optional": true
+    },
+    "@tiptap/pm": {
+      "optional": true
+    },
+    "@tiptap/starter-kit": {
       "optional": true
     }
   },

@@ -2,11 +2,17 @@
 
 Updated 2026-10-05. The development performance harness now implements controlled scale/material/modal fixtures and bounded stage timing. The detailed device plan below still applies; hardware benchmarks have not been completed.
 
+The concrete [performance goals](PERFORMANCE-GOALS.md) now define workload, latency, frame, payload, memory and recovery budgets. They are proposed acceptance targets, not measured achievements.
+
 ## Available harness
 
 Build and serve the preview, then open `/performance/index.html`. Choose object/edge counts and nesting, toggle glass/modal, and run a six-second sample after one second of warm-up. Download its JSON report. It includes startup/navigation, viewport/DPR, physics, routing, DOM updates, scene painting/upload, glass passes, persistence, frame intervals and available JS heap. Diagnostic instrumentation is opt-in and absent from production globals.
 
 `node scripts/verify-performance.mjs` checks that fixtures and metrics work in headless Chromium. Its output is a software-renderer smoke test, not a phone performance baseline. Compare hardware recordings only on the same device/browser/thermal state. Use native tools and GPU timers for the remaining categories below.
+
+## Document/history migration baseline — 2026-10-05
+
+Production JavaScript grows from 509,590 raw / 164,354 gzip / 142,032 Brotli bytes to 882,781 raw / 283,111 gzip / 241,575 Brotli bytes after installing the actual schema/history engine. This compares equally minified production JS builds; CSS is unchanged. Compression is a local estimate, not observed HTTP transfer or device loading time. The machine-readable record is `preview/qa/performance/history-bundle-cost.json`. The 200 KB initial JS+CSS Brotli goal is currently unmet. Loading/module-boundary work must account for this engine cost.
 
 ## Original review measurements
 

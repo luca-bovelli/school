@@ -1,13 +1,13 @@
 {
   "siteId": "faa51b75-fd77-477e-895f-e20c9ea6e23c",
   "siteName": "luca-graph-notebook",
-  "deployId": "6ac391642dfa0ee2c5c31104",
+  "deployId": "6ac3a61113c198bf07ea4ca3",
   "url": "https://luca-graph-notebook.netlify.app",
   "adminUrl": "https://app.netlify.com/projects/luca-graph-notebook",
-  "build": "7aeea48d545ce8c93710d5e47620c61968657182a168d270120163766433ea4d",
+  "build": "295086652d4913b833096500efcd4ce7052b098bf54f25a106b2e632d22b3cf8",
   "assets": {
     "assets/app-032a7bc7e1323687.css": "032a7bc7e1323687553f4199cad25dbbeee22ef0f5cd3d14fee2898b8c44216c",
-    "assets/app-4ad655090e3da8ce.js": "4ad655090e3da8ce557674e3b67c15e4ee49a7dc297f87967083a0040174feec"
+    "assets/app-a58ab4baede6e0cb.js": "a58ab4baede6e0cbf60d993a63fa5e6e73d700d078e91217488cab55b9661be6"
   },
-  "deployedAt": "2026-10-05T12:00:41.230Z"
+  "deployedAt": "2026-10-05T13:28:53.318Z"
 }

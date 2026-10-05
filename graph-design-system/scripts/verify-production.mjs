@@ -76,6 +76,8 @@ try {
         }),
         errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      // Software WebGL can delay native input/readback; this is a correctness check.
+      page.setDefaultTimeout(90000);
       await installFrameCapture(page);
       await page.goto(url);
       await page
@@ -120,7 +122,20 @@ try {
       await page
         .getByRole("button", { name: "Preferences", exact: true })
         .click();
-      await page.waitForTimeout(400);
+      await page.waitForSelector(".ds-sheet[data-progressive-blur=true]");
+      await page.waitForFunction(() =>
+        document
+          .querySelector(".sheet-panel")
+          .getAnimations()
+          .every((animation) => animation.playState === "finished"),
+      );
+      // Present a shader frame after the CSS animation has reached its final geometry.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
       assert.equal(
         await page.evaluate(() => document.activeElement.tagName),
         "DIALOG",
@@ -136,6 +151,7 @@ try {
         undoRedo: true,
         tiptapExport: true,
         neutralClose: true,
+        fullMaterial: true,
         errors,
       });
       console.log(

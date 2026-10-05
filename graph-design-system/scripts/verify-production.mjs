@@ -91,6 +91,17 @@ try {
         .fill("A production JSON round trip.");
       await page.getByRole("button", { name: "Done", exact: true }).click();
       await page.waitForSelector(".ds-sheet", { state: "detached" });
+      await page
+        .getByRole("button", { name: "Deployment check", exact: true })
+        .waitFor();
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Deployment check", exact: true })
+        .waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Redo", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Deployment check", exact: true })
+        .waitFor();
       await page.getByRole("button", { name: "File", exact: true }).click();
       const [download] = await Promise.all([
         page.waitForEvent("download"),
@@ -122,6 +133,7 @@ try {
         engine: name,
         url,
         saveReload: true,
+        undoRedo: true,
         tiptapExport: true,
         neutralClose: true,
         errors,
@@ -129,7 +141,7 @@ try {
       console.log(
         "PASS " +
           name +
-          " production create/export/reload and neutral preferences",
+          " production create/undo/redo/export/reload and neutral preferences",
       );
     } finally {
       await browser.close();

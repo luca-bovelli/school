@@ -24,7 +24,10 @@ import type { GraphState } from "./types";
 const DocumentAttributes = Extension.create({
   name: "graphDocumentAttributes",
   addGlobalAttributes: () => [
-    { types: ["doc"], attributes: { documentAttributes: { default: null } } },
+    {
+      types: ["doc"],
+      attributes: { __graphDocumentAttributes: { default: null } },
+    },
   ],
 });
 const same = (a: unknown, b: unknown) =>
@@ -58,9 +61,20 @@ export class NotebookDocument {
   }
 
   private parse(document: GraphDocument) {
+    const declared = this.schema.nodes.doc.spec.attrs || {};
+    const native: Record<string, unknown> = {},
+      extras: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(document.attrs || {})) {
+      if (name !== "__graphDocumentAttributes" && Object.hasOwn(declared, name))
+        native[name] = value;
+      else extras[name] = value;
+    }
     const input = {
       ...document,
-      attrs: { documentAttributes: document.attrs || null },
+      attrs: {
+        ...native,
+        __graphDocumentAttributes: Object.keys(extras).length ? extras : null,
+      },
     };
     // ProseMirror rejects unknown node/mark types but normally discards unknown attrs.
     // Reject those instead: a consumer can supply its actual text extensions.
@@ -98,8 +112,9 @@ export class NotebookDocument {
           : {}),
       };
       if (node.type.name === "doc") {
-        if (node.attrs.documentAttributes)
-          json.attrs = node.attrs.documentAttributes;
+        const { __graphDocumentAttributes, ...native } = node.attrs;
+        const attrs = { ...native, ...__graphDocumentAttributes };
+        if (Object.keys(attrs).length) json.attrs = attrs;
         else delete json.attrs;
       } else if (!node.type.name.startsWith("graph")) {
         for (const name of Object.keys(json.attrs || {}))

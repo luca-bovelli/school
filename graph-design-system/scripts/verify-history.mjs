@@ -1,4 +1,4 @@
-import { Mark } from "@tiptap/core";
+import { Mark, Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -216,6 +216,29 @@ test("Host-provided text extensions participate in the shared schema and history
   n.rename("n3", "Custom schema");
   n.undo();
   assert.deepEqual(JSON.parse(n.exportJSON()).content[0], doc.content[0]);
+});
+test("Registered document attrs remain native and share undo with preserved metadata", () => {
+  const root = Node.create({
+    name: "doc",
+    topNode: true,
+    content: "block+",
+    addAttributes: () => ({ owner: { default: null } }),
+  });
+  const n = new NotebookController(null, {
+    textExtensions: [StarterKit.configure({ document: false }), root],
+  });
+  const doc = JSON.parse(n.exportJSON());
+  doc.attrs = { owner: "science", custom: { value: 3 } };
+  assert.equal(n.importJSON(JSON.stringify(doc)), true);
+  n.resetHistory();
+  assert.equal(n.history.state.doc.attrs.owner, "science");
+  n.applyTransaction(n.history.state.tr.setDocAttribute("owner", "art"));
+  assert.deepEqual(JSON.parse(n.exportJSON()).attrs, {
+    owner: "art",
+    custom: { value: 3 },
+  });
+  n.undo();
+  assert.deepEqual(JSON.parse(n.exportJSON()).attrs, doc.attrs);
 });
 test("Unsupported saved text is quarantined and is never overwritten", () => {
   const doc = JSON.parse(create().exportJSON());

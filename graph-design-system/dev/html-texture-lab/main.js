@@ -1,6 +1,6 @@
 import { snapdom } from "./snapdom.mjs";
-import { GlassBackdrop } from "../../src/materials/glass/GlassBackdrop";
-import { attachGlassMaterials } from "../../src/materials/glass/binding";
+import { GlassBackdrop } from "../../src/rendering/glass/GlassBackdrop";
+import { attachGlassMaterials } from "../../src/rendering/glass/binding";
 
 const source = document.querySelector("#source");
 const output = document.querySelector("#texture");

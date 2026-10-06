@@ -14,6 +14,37 @@ const ui = await import(pathToFileURL(path.join(root, "lib/index.js")));
 assert.equal(typeof ui.Sheet, "function");
 assert.equal(typeof ui.GlassBackdrop, "function");
 console.log("PASS Library imports on the server without browser globals");
+const documentLibrary = await import(
+  pathToFileURL(path.join(root, "lib/document.js"))
+);
+const graphLibrary = await import(
+  pathToFileURL(path.join(root, "lib/graph.js"))
+);
+const textSession = new documentLibrary.DocumentSession({
+  type: "doc",
+  content: [{ type: "paragraph" }],
+});
+assert.equal(textSession.state.doc.child(0).type.name, "paragraph");
+const graphSession = graphLibrary.createNotebookSession({
+  type: "doc",
+  content: [{ type: "graph", attrs: { id: "embedded" } }],
+});
+const graphController = new graphLibrary.GraphController({
+  session: graphSession,
+  graphId: "embedded",
+});
+assert.ok(
+  renderToString(
+    React.createElement(graphLibrary.GraphCanvas, {
+      controller: graphController,
+    }),
+  ).includes("graph-canvas"),
+);
+graphController.dispose();
+assert.equal(typeof graphLibrary.GraphController, "function");
+console.log(
+  "PASS Compiled document and graph entry points import independently without browser globals",
+);
 const notebook = await import(
   pathToFileURL(path.join(root, "lib/notebook.js"))
 );

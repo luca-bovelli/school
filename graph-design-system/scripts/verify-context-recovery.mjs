@@ -20,7 +20,7 @@ const engine = process.argv[2] || "chromium";
 const folder = path.join(root, "preview/qa/interaction-polish");
 const runtime = path.join(folder, "recovery-runtime.mjs");
 await esbuild.build({
-  entryPoints: [path.join(root, "src/materials/glass/index.ts")],
+  entryPoints: [path.join(root, "src/rendering/glass/index.ts")],
   bundle: true,
   format: "esm",
   loader: { ".glsl": "text" },

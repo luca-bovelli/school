@@ -20,7 +20,7 @@ npm run verify
 npm run format:check
 ```
 
-`npm run verify` covers types, model commands, Tiptap schemas/migration and unified text/graph history, two embedded editors, desktop/touch flows, modal animation in Chromium/WebKit, WebGL context recovery, native-versus-shader label geometry and numeric progressive-blur checks. Screenshots and reports go to `preview/qa/`. `verify:glass`, `verify:sheets` and the historical visual suites provide additional focused checks; historical fixtures may describe earlier design revisions.
+`npm run verify` covers module dependency boundaries, shared document sessions, types, model commands, Tiptap schemas/migration and unified text/graph history, two embedded editors, desktop/touch flows, modal animation in Chromium/WebKit, WebGL context recovery, native-versus-shader label geometry and numeric progressive-blur checks. Screenshots and reports go to `preview/qa/`. `verify:glass`, `verify:sheets` and the historical visual suites provide additional focused checks; historical fixtures may describe earlier design revisions.
 
 ## Document format
 
@@ -46,20 +46,31 @@ const controller = new NotebookController(null)
 <NotebookApp controller={controller} embedded />
 ```
 
-The package also exports controls from its root, `Sheet`, and `GlassBackdrop`. Importing it does not mount an application. Multiple persistent editors should use distinct controller `storageKey` options. Apply `data-graph-ui` to a generic UI root for scoped resets/tokens.
+The package also exports controls from its root and `/ui`, `Sheet`, and `GlassBackdrop`. The headless `/document` entry point owns shared document state/history; `/graph` exposes GraphCanvas and a GraphController that receives a host-owned session. Screen and panel layouts are centralized under `src/ui/views`; graph logic, rendering and browser integrations remain separate. Importing it does not mount an application. Multiple persistent editors should use distinct controller `storageKey` options. Apply `data-graph-ui` to a generic UI root for scoped resets/tokens.
 
 ```tsx
 import { graphExtensions } from "@graph-notes/design-system/tiptap";
 // Add graphExtensions alongside StarterKit in a host Tiptap editor.
 ```
 
-This package is private; building it does not publish anything to npm.
+For several graph views inside one note, share the document session:
+
+```ts
+import { GraphController, createNotebookSession } from "@graph-notes/design-system/graph";
+const session = createNotebookSession(documentJSON);
+const firstGraph = new GraphController({ session, graphId: "first" });
+const secondGraph = new GraphController({ session, graphId: "second" });
+// Native text transactions go through session.dispatch(transaction).
+// Dispose controllers when their views unmount; the session remains with the note.
+```
+
+The editable rich text view is the next implementation phase. This package is private; building it does not publish anything to npm.
 
 ## Materials and geometry
 
-CSS width, height and radius define the analytic squircle and optical surface. Add `className="glass-material"` or `data-material="glass"` within a scoped `GlassBackdropProvider`. The owner supplies the scene pixels; arbitrary DOM backgrounds require an adapter or use the CSS fallback. [Material API](src/materials/glass/README.md) and [rendering pipeline](RENDERING-PIPELINE.md) describe this contract.
+CSS width, height and radius define the analytic squircle and optical surface. Add `className="glass-material"` or `data-material="glass"` within a scoped `GlassBackdropProvider`. The owner supplies the scene pixels; arbitrary DOM backgrounds require an adapter or use the CSS fallback. [Material API](src/rendering/glass/README.md) and [rendering pipeline](RENDERING-PIPELINE.md) describe this contract.
 
-The approved material remains n=2, cap flatness=.8, lighting z scale=.04, IOR=1.46, roughness=.01, background gap=0, brightness=1, and #4C4C4C at 42%. Refraction/frosting filters transmission; the analytic rim remains sharp. Geometry tokens live in `src/design/geometry.json`, generating CSS and TypeScript values from one source. Visible control faces are 44px, icons 20px, and shell padding 2px.
+The approved material remains n=2, cap flatness=.8, lighting z scale=.04, IOR=1.46, roughness=.01, background gap=0, brightness=1, and #4C4C4C at 42%. Refraction/frosting filters transmission; the analytic rim remains sharp. Geometry tokens live in `src/geometry/control-geometry.json`, generating CSS and TypeScript values from one source. Visible control faces are 44px, icons 20px, and shell padding 2px.
 
 The generic sheet receives explicit surface geometry and animation progress. It transforms scene pixels without changing canvas layout. Toolbar exit and panel entry share timing; blur/dimming follow the panel's progress. Mobile sheets have square bottom corners and support header dragging. Preferences keeps Reduce transparency and Help available.
 

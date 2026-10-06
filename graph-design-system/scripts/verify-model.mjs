@@ -9,7 +9,7 @@ const moduleRoot =
 const require = createRequire(path.join(moduleRoot, "../package.json"));
 const runtime = path.join(root, "preview/qa/controller-runtime.mjs");
 await require("esbuild").build({
-  entryPoints: [path.join(root, "src/notebook/NotebookController.ts")],
+  entryPoints: [path.join(root, "src/app/createNotebookController.ts")],
   bundle: true,
   platform: "node",
   format: "esm",
@@ -18,7 +18,7 @@ await require("esbuild").build({
 const { NotebookController } = await import(pathToFileURL(runtime).href);
 const coreRuntime = path.join(root, "preview/qa/core-runtime.mjs");
 await require("esbuild").build({
-  entryPoints: [path.join(root, "src/notebook/graph-core.js")],
+  entryPoints: [path.join(root, "src/graph/runtime/graph-core.js")],
   bundle: true,
   platform: "node",
   format: "esm",
@@ -61,7 +61,7 @@ const source = await fs.readFile(
     "utf8",
   ),
   core = await fs.readFile(
-    path.join(root, "src/notebook/graph-core.js"),
+    path.join(root, "src/graph/runtime/graph-core.js"),
     "utf8",
   );
 const originalCore = source
@@ -81,7 +81,7 @@ check(
     (
       await require("esbuild").transform(
         (
-          await fs.readFile(path.join(root, "src/notebook/geometry.js"), "utf8")
+          await fs.readFile(path.join(root, "src/geometry/vector.js"), "utf8")
         ).split(/export\s*\{/)[0],
         { minify: true },
       )
@@ -931,7 +931,7 @@ check(
 }
 {
   const built = await require("esbuild").build({
-    entryPoints: [path.join(root, "src/notebook/hullProjection.ts")],
+    entryPoints: [path.join(root, "src/graph/runtime/hullProjection.ts")],
     bundle: true,
     platform: "node",
     format: "esm",

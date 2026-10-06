@@ -126,7 +126,7 @@ The final standalone build is `e88b62be2eb30afd61d740f112a858b2ffb7b596ca8584cb8
 
 During this update, the 40 CSS material checks, 96 editor interaction checks and 68 model/controller checks also passed. Those browser runs preceded the final CSS-only palette cleanup; the final-build polish and component-reference suites then passed. The earlier 294-image catalogue below has not been regenerated and is historical evidence only.
 
-Run `npm run verify:glass` and `npm run verify:polish` with the preview server running. See [the material README](src/materials/glass/README.md) for the CSS opt-in API and frozen preset.
+Run `npm run verify:glass` and `npm run verify:polish` with the preview server running. See [the material README](src/rendering/glass/README.md) for the CSS opt-in API and frozen preset.
 
 The server listens on loopback and this PC's private LAN address, currently [192.168.178.43:4178](http://192.168.178.43:4178/). LAN HTTP requests return 200. An existing Windows inbound TCP rule already allows the Node executable on the current Wi-Fi profile; this update changed neither firewall rules nor network category. The listening addresses and existing-rule evidence are recorded in `qa/lan-access.json`. A physical phone connection and hardware performance have not been tested.
 
@@ -136,7 +136,7 @@ The server listens on loopback and this PC's private LAN address, currently [192
 
 Desktop and phone screenshots cover the toolbar, node menu, note editor and a native CSS-only material button. Checks exercise the frozen preset, CSS geometry/radius/brightness changes, content replacement, removal, native clicks and transparency fallback. Both editor engines verify that a graph node moving under the toolbar changes its glass pixels. The approved sharp rim is never frosted. Hardware performance benchmarking remains deferred.
 
-The implementation and reproduction steps are documented in [the material README](src/materials/glass/README.md) and [rendering pipeline](RENDERING-PIPELINE.md). The screenshots and reports below describe the earlier visual-audit build. They remain historical evidence for unchanged graph behavior; the 294-image catalogue has not been regenerated for this material.
+The implementation and reproduction steps are documented in [the material README](src/rendering/glass/README.md) and [rendering pipeline](RENDERING-PIPELINE.md). The screenshots and reports below describe the earlier visual-audit build. They remain historical evidence for unchanged graph behavior; the 294-image catalogue has not been regenerated for this material.
 
 ## Previous graph and visual audit
 
@@ -144,7 +144,7 @@ The implementation and reproduction steps are documented in [the material README
 
 ## Source integrity
 
-The supplied original remains in `reference/graph-original.html`. Geometry, model, physics, routing and cosmetic-port code were extracted unchanged into `src/notebook/graph-core.js`.
+The supplied original remains in `reference/graph-original.html`. Geometry, model, physics, routing and cosmetic-port code were extracted unchanged into `src/graph/runtime/graph-core.js`.
 
 - Extracted-core SHA-256: `f7158a98e2bd6286d6762ca281002f1199527e38a67c4e3c472103bbedd09460`.
 - Original inline-script SHA-256: `c6c37d03873ada9196c739e93ca02f1135d1fb8ec0e2853056c1c939c9f28f36`. Legacy adapter scripts match byte for byte.

@@ -11,7 +11,7 @@ const moduleRoot =
   require = createRequire(path.join(moduleRoot, "../package.json"));
 await require("esbuild").build({
   loader: { ".glsl": "text" },
-  entryPoints: [path.join(root, "src/primitives/GlassRefraction.tsx")],
+  entryPoints: [path.join(root, "src/ui/primitives/GlassRefraction.tsx")],
   bundle: true,
   format: "esm",
   outfile: path.join(root, "preview/qa/optical-runtime.mjs"),

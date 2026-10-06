@@ -16,7 +16,7 @@ Text tiles use up to 3 device pixels per CSS pixel; final material output retain
 
 ## Glass
 
-The optical preset remains in `src/materials/glass/preset.ts`. Add `class="glass-material"` or `data-material="glass"` within a scoped provider. Native width, height and uniform radius define the shape; `--glass-lighting-brightness` adjusts the rim. [Material API and math](src/materials/glass/README.md) documents reuse.
+The optical preset remains in `src/rendering/glass/preset.ts`. Add `class="glass-material"` or `data-material="glass"` within a scoped provider. Native width, height and uniform radius define the shape; `--glass-lighting-brightness` adjusts the rim. [Material API and math](src/rendering/glass/README.md) documents reuse.
 
 1. Paint the shared native primitives and label tiles, and upload only a changed scene.
 2. Decode to linear light and generate the material mip pyramid.

@@ -14,19 +14,19 @@ const font = await fs.readFile(
 );
 await import("./generate-geometry.mjs");
 const geometryCSS = await fs.readFile(
-  path.join(root, "src/design/geometry.css"),
+  path.join(root, "src/ui/design/geometry.css"),
   "utf8",
 );
 const tokens = (
-  await fs.readFile(path.join(root, "src", "tokens.css"), "utf8")
+  await fs.readFile(path.join(root, "src/ui", "tokens.css"), "utf8")
 ).replace(/@import\s+['"]\.\/design\/geometry\.css['"];?/, geometryCSS);
-const theme = await fs.readFile(path.join(root, "src", "theme.css"), "utf8");
+const theme = await fs.readFile(path.join(root, "src/ui", "theme.css"), "utf8");
 const materialCSS = await fs.readFile(
-  path.join(root, "src/materials/glass/material.css"),
+  path.join(root, "src/rendering/glass/material.css"),
   "utf8",
 );
 const adapter = await fs.readFile(
-  path.join(root, "src", "graph-theme.css"),
+  path.join(root, "src/ui", "graph-theme.css"),
   "utf8",
 );
 const fontCss =
@@ -59,7 +59,7 @@ await fs.writeFile(
 );
 const result = await esbuild.build({
   loader: { ".glsl": "text" },
-  entryPoints: [path.join(root, "src", "Preview.tsx")],
+  entryPoints: [path.join(root, "src/app", "design-system-preview.tsx")],
   bundle: true,
   write: false,
   minify: true,
@@ -70,18 +70,18 @@ const result = await esbuild.build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const galleryCSS = await fs.readFile(
-  path.join(root, "src", "preview.css"),
+  path.join(root, "src/ui/views/gallery", "preview.css"),
   "utf8",
 );
 const css =
   theme
     .replace(/@import\s+['"]\.\/tokens\.css['"];?/g, tokens)
     .replace(/@font-face[^}]+}/, fontCss)
-    .replace(/@import\s+['"]\.\/materials\/glass\/material\.css['"];?/g, "") +
+    .replace(/@import\s+['"]\.\.\/rendering\/glass\/material\.css['"];?/g, "") +
   "\n" +
   materialCSS +
   "\n" +
-  (await fs.readFile(path.join(root, "src/primitives/sheet.css"), "utf8"));
+  (await fs.readFile(path.join(root, "src/ui/primitives/sheet.css"), "utf8"));
 const bundle = result.outputFiles[0].text.replaceAll("</script", "<\\/script");
 const html =
   '<!doctype html><html lang="en" data-theme="graph-dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>Graph notes — Design system</title><style>' +
@@ -97,17 +97,17 @@ await fs.copyFile(
   path.join(root, "design-system.html"),
 );
 await fs.copyFile(
-  path.join(root, "src", "tokens.css"),
+  path.join(root, "src/ui", "tokens.css"),
   path.join(root, "preview", "tokens.css"),
 );
 await fs.copyFile(
-  path.join(root, "src", "graph-theme.css"),
+  path.join(root, "src/ui", "graph-theme.css"),
   path.join(root, "preview", "graph-theme.css"),
 );
 await fs.writeFile(path.join(root, "preview/design-system.html"), html);
 
 await fs.copyFile(
-  path.join(root, "src", "tokens.css"),
+  path.join(root, "src/ui", "tokens.css"),
   path.join(root, "tokens.css"),
 );
 const values = Object.fromEntries(
@@ -122,7 +122,7 @@ await fs.writeFile(
 
 const notebookBuild = await esbuild.build({
   loader: { ".glsl": "text" },
-  entryPoints: [path.join(root, "src/notebook/main.tsx")],
+  entryPoints: [path.join(root, "src/app/main.tsx")],
   bundle: true,
   write: false,
   minify: true,
@@ -136,7 +136,7 @@ const notebookBuild = await esbuild.build({
   },
 });
 const notebookCSS = await fs.readFile(
-  path.join(root, "src/notebook/notebook.css"),
+  path.join(root, "src/ui/components/graph/graph.css"),
   "utf8",
 );
 const notebookJS = notebookBuild.outputFiles[0].text.replaceAll(

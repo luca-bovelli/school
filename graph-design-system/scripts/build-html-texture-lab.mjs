@@ -55,7 +55,7 @@ await fs.copyFile(
   path.join(output, "index.html"),
 );
 await fs.copyFile(
-  path.join(root, "src/materials/glass/material.css"),
+  path.join(root, "src/rendering/glass/material.css"),
   path.join(output, "material.css"),
 );
 await fs.copyFile(

@@ -16,7 +16,7 @@ const esbuild = createRequire(path.join(moduleRoot, "../package.json"))(
   "esbuild",
 );
 const result = await esbuild.build({
-  entryPoints: [path.join(root, "src/materials/glass/index.ts")],
+  entryPoints: [path.join(root, "src/rendering/glass/index.ts")],
   bundle: true,
   write: false,
   format: "esm",

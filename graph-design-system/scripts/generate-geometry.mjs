@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url)),
   geometry = JSON.parse(
-    await fs.readFile(root + "src/design/geometry.json", "utf8"),
+    await fs.readFile(root + "src/geometry/control-geometry.json", "utf8"),
   );
 const names = {
   radius: "radius-control",
@@ -15,9 +15,9 @@ const names = {
   hullPadding: "hull-padding",
 };
 const css =
-  '/* Generated from geometry.json. Edit the JSON, then build. */\n[data-graph-ui], [data-theme="graph-dark"] {\n' +
+  '/* Generated from geometry/control-geometry.json. Edit the JSON, then build. */\n[data-graph-ui],\n[data-theme="graph-dark"] {\n' +
   Object.entries(names)
     .map(([key, name]) => "  --" + name + ": " + geometry[key] + "px;")
     .join("\n") +
   "\n}\n";
-await fs.writeFile(root + "src/design/geometry.css", css);
+await fs.writeFile(root + "src/ui/design/geometry.css", css);

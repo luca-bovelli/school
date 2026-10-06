@@ -8,9 +8,11 @@ await import("./generate-geometry.mjs");
 await build({
   entryPoints: {
     index: "src/index.ts",
-    notebook: "src/notebook/index.ts",
-    glass: "src/materials/glass/index.ts",
-    tiptap: "src/notebook/tiptap.ts",
+    document: "src/entries/document.ts",
+    graph: "src/entries/graph.ts",
+    notebook: "src/entries/notebook.ts",
+    glass: "src/rendering/glass/index.ts",
+    tiptap: "src/graph/nodes/schema.ts",
   },
   absWorkingDir: root,
   bundle: true,
@@ -50,19 +52,19 @@ await new Promise((resolve, reject) => {
     code ? reject(Error("Declaration build failed")) : resolve(),
   );
 });
-for (const name of ["graph-core.d.ts", "geometry.d.ts"])
-  await fs.copyFile(
-    path.join(root, "src/notebook", name),
-    path.join(root, "lib/types/notebook", name),
-  );
+for (const name of ["graph/runtime/graph-core.d.ts", "geometry/vector.d.ts"]) {
+  const target = path.join(root, "lib/types", name);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.copyFile(path.join(root, "src", name), target);
+}
 for (const [source, target] of [
-  ["src/theme.css", "theme.css"],
-  ["src/tokens.css", "tokens.css"],
-  ["src/design/geometry.css", "design/geometry.css"],
-  ["src/graph-theme.css", "graph-theme.css"],
-  ["src/notebook/notebook.css", "notebook.css"],
-  ["src/primitives/sheet.css", "sheet.css"],
-  ["src/materials/glass/material.css", "materials/glass/material.css"],
+  ["src/ui/theme.css", "theme.css"],
+  ["src/ui/tokens.css", "tokens.css"],
+  ["src/ui/design/geometry.css", "design/geometry.css"],
+  ["src/ui/graph-theme.css", "graph-theme.css"],
+  ["src/ui/components/graph/graph.css", "notebook.css"],
+  ["src/ui/primitives/sheet.css", "sheet.css"],
+  ["src/rendering/glass/material.css", "materials/glass/material.css"],
   ["assets/montserrat-latin.woff2", "assets/montserrat-latin.woff2"],
   ["assets/LICENSE", "assets/LICENSE"],
 ]) {
@@ -70,7 +72,12 @@ for (const [source, target] of [
   await fs.mkdir(path.dirname(destination), { recursive: true });
   let data = await fs.readFile(path.join(root, source));
   if (source.endsWith("theme.css") && target === "theme.css")
-    data = Buffer.from(data.toString().replace("../assets/", "./assets/"));
+    data = Buffer.from(
+      data
+        .toString()
+        .replace("../../assets/", "./assets/")
+        .replace("../rendering/glass/", "./materials/glass/"),
+    );
   if (target === "tokens.css")
     data = Buffer.from(
       data.toString().replaceAll(":root,", "[data-graph-ui],"),

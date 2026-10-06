@@ -17,7 +17,7 @@ const { chromium, webkit } = createRequire(
 const esbuild = createRequire(path.join(modules, "../package.json"))("esbuild");
 const bundle = await esbuild.build({
   stdin: {
-    contents: 'export * from "./src/materials/glass/index.ts";',
+    contents: 'export * from "./src/rendering/glass/index.ts";',
     resolveDir: root,
   },
   bundle: true,

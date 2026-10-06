@@ -8,7 +8,7 @@ import { build } from "esbuild";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = path.join(root, "preview/qa/history-runtime.mjs");
 await build({
-  entryPoints: [path.join(root, "src/notebook/NotebookController.ts")],
+  entryPoints: [path.join(root, "src/app/createNotebookController.ts")],
   bundle: true,
   platform: "node",
   format: "esm",

@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 const directory = path.dirname(fileURLToPath(import.meta.url));
 for (const script of [
   "typecheck.mjs",
+  "verify-architecture.mjs",
+  "verify-session.mjs",
   "verify-model.mjs",
   "verify-document.mjs",
   "verify-history.mjs",

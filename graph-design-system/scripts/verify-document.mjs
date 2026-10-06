@@ -10,9 +10,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
 await fs.mkdir(out, { recursive: true });
 await build({
   entryPoints: {
-    document: "src/notebook/document.ts",
-    controller: "src/notebook/NotebookController.ts",
-    tiptap: "src/notebook/tiptap.ts",
+    document: "src/graph/model/document.ts",
+    controller: "src/app/createNotebookController.ts",
+    tiptap: "src/graph/nodes/schema.ts",
   },
   absWorkingDir: root,
   outdir: out,

@@ -10,7 +10,7 @@ const root = path.resolve(import.meta.dirname, ".."),
   out = path.join(root, "preview/qa/shared-rendering");
 await fs.mkdir(out, { recursive: true });
 await build({
-  entryPoints: [path.join(root, "src/materials/glass/GlassBackdrop.ts")],
+  entryPoints: [path.join(root, "src/rendering/glass/GlassBackdrop.ts")],
   outfile: path.join(out, "runtime.mjs"),
   bundle: true,
   format: "esm",
@@ -299,6 +299,11 @@ for (const name of names) {
         c.command(() => {
           c.document.objects.n3.label =
             "A deliberately long label that wraps onto multiple lines in its native layout";
+          // Keep the expanded face clear of edge-label glyphs. Occlusion at a
+          // rasterized silhouette tests shape antialiasing, not text placement.
+          c.document.layout.positions.g1 = [-400, -35];
+          c.document.layout.positions.n3 = [200, -35];
+          c.document.layout.positions.n4 = [650, 145];
         });
       });
       await page.waitForFunction(

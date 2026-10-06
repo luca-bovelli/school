@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { Geometry as G } from "../src/notebook/geometry.js";
-import { rectangleContact } from "../src/notebook/rectangleContact.js";
+import { Geometry as G } from "../src/geometry/vector.js";
+import { rectangleContact } from "../src/graph/runtime/rectangleContact.js";
 let seed = 78439;
 const random = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;

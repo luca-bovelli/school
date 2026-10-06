@@ -1,45 +1,93 @@
 # Architecture
 
-## Ownership
+## Structure and dependency direction
 
-- `src/primitives/`: reusable controls, menus, portal, animated Sheet and glass provider. A provider root scopes materials, floating content and focus.
-- `src/design/`: colors, motion, typography and shared geometry. Edit `geometry.json`; `generate-geometry.mjs` emits its CSS counterpart.
-- `src/shapes/`: analytic squircle equation, contour tracing and native element binding.
-- `src/rendering/`: reusable native text rasterization/cache, fractional CSS box measurement and SVG-to-Canvas2D primitive translation. It has no notebook model dependency.
-- `src/materials/glass/`: generic WebGL renderer, analytic material and modal blur shaders. It accepts scene painting, local root coordinates, surface bounds and animation progress. It has no notebook selectors or graph model dependency.
-- `src/notebook/document.ts`: Tiptap JSON boundary, validation, migration and rich text preservation. `tiptap.ts` declares the graph extensions; `NotebookDocument.ts` owns the ProseMirror state and history built from those extensions and the host text schema.
-- `src/notebook/notebookModel.ts`: canonical typed graph operations and hierarchy index.
-- `src/notebook/geometry.js`: retained pure geometry algorithms. `graph-core.js`: simulation, curves and routing; imports the typed model rather than maintaining another model implementation.
-- `NotebookEngine.ts`: nested hull geometry, raw membership hulls and virtual stretch projection.
-- `NotebookController.ts`: graph commands, selection, pointer/keyboard state, drag preview and persistence. Commands commit through `NotebookDocument`; no controller undo/redo stacks remain.
-- `GraphCanvas.tsx`: React structure, DOM registries and animation scheduling. `GraphPresentation.ts`: frame DOM writes. `GraphLabels.ts`: cached native HTML/SVG label adapter. `paintGraphBackdrop.ts`: stacking/transforms of shared primitives for the material source.
-- `panels/`: independent editor, rename, search, physics, help and file views. `NotebookApp.tsx` composes them with toolbar/menu actions and active-editor shortcuts.
-- `performance.ts` and `dev/performance/`: opt-in bounded measurements and repeatable fixtures.
+This is one browser application with independently importable library entry points. Screens are not services. UI composition, document authority, graph behavior, rendering and platform integrations have separate owners.
 
-## Data flow
+```text
+src/
+  app/                       Bootstrap and standalone composition
+  document/                  Shared document session, JSON types and storage port
+  graph/
+    model/                   Topology, hierarchy, validation, JSON projection
+    nodes/                   Persisted Tiptap graph element definitions
+    runtime/                 Physics, hulls, routing and spatial calculations
+    GraphController.ts       Graph commands and temporary interaction state
+    GraphDocument.ts         Graph adapter over the shared document session
+  ui/
+    views/                   Screen and panel layouts, grouped by screen
+      notebook/              NotebookView and its editor/file/help panels
+      gallery/               Design system preview styles
+    components/graph/        GraphCanvas, contour component, graph UI helpers
+    primitives/              Reusable controls, menus, sheets and material provider
+    hooks/                   UI focus and pointer helpers
+    design/                  Color, typography and motion tokens
+  rendering/
+    native/                  Shared native text cache and canvas primitives
+    glass/                   Reusable GPU materials and progressive blur
+    graph/                   Graph DOM presentation and shader scene adapter
+    shapes/                  Native squircle shape binding
+  geometry/                  Pure vectors, squircles and shared geometry tokens
+  integrations/browser/     Local storage loading/migration and clipboard adapter
+  diagnostics/              Opt-in measurements
+  entries/                   Public library export surfaces
+```
 
-Tiptap JSON → Tiptap schema / ProseMirror document and history → typed working spatial projection → engine / native SVG and DOM / scene adapter → scoped glass renderer. User commands commit delta transactions to the document. Physics positions, unfinished drafts and gesture previews live in the working projection until their boundary; no simulation frame creates a history event.
+`ui/views` is the overview of the application's screens and panels. Future dashboard, settings, document and chat layouts belong here. Views compose primitives and reusable components and can own presentation state. They do not implement physics, mutate saved topology themselves or own a second document engine.
 
-Commands validate complete changes before history/persistence commit and roll back invalid changes. Limits apply consistently to imports and supported edits. Derived engine caches are pruned on deletion. Hierarchy queries use an index rebuilt on model changes; imperative geometry writes do not create React renders every frame.
+The graph canvas is a complex reusable component, not another screen. `ui/components/graph/GraphCanvas.tsx` owns React structure, element registration, lifecycle and event forwarding. `rendering/graph/GraphPresentation.ts` owns native frame presentation and measurements; `GraphLabels.ts` and `paintGraphBackdrop.ts` adapt those same native labels and SVG paths for shaders. No independent typography layout engine is introduced.
 
-Overlay requests have their own presentation state. The canvas subscription excludes panel requests and toasts, so opening a dialog does not remeasure note text. The modal renderer receives a fixed final blur field and independent moving surface rectangle/progress. It never owns graph layout or camera state. Dialogs declare `data-squircle-container` so the shape binder publishes their silhouette to the surface child without clipping full-screen pixels or shadows. Controls anchor to the dynamic browser viewport while the graph retains its stable large viewport; keyboard offsets apply only to panel content padding. Toolbar visibility remains suppressed until the sheet has fully closed. Canvas containers use non-scrolling clipping so native focus restoration cannot shift their contents during toolbar animations.
+`document`, `geometry` and `diagnostics` do not import graph/UI/rendering/platform implementations. Graph logic depends on the document API and pure geometry, never UI or browser integration implementations. Renderers do not import React or view components. Only the graph scene adapter depends on graph types; generic glass/native rendering remains model-independent. Generic UI primitives cannot import application views or graph logic. The host in `app` composes the layers and injects platform ports.
 
-## History
+`npm run verify:architecture` checks these import boundaries. `npm run verify:session` verifies shared ownership, history, sibling preservation, graph view disposal and graph-independent text documents.
 
-The document/history authority is `NotebookDocument`, using the same ProseMirror history engine as Tiptap UndoRedo. There is no hidden contenteditable view and no second history. The controller retains temporary snapshots only for cancellation/validation and unfinished editing sessions.
+## Document authority and graph projection
 
-Commands create attribute steps and the smallest changed text/content slice, sharing untouched ProseMirror nodes. Each graph command, completed drag and completed note/physics editing session closes its history boundary; native text transactions retain ProseMirror grouping. Physics positions synchronize as non-history attribute updates at boundaries. Imports and external transactions validate before applying; unsupported text types/attributes are rejected instead of silently stripped.
+`document/DocumentSession.ts` owns the immutable ProseMirror state and its history, using a Tiptap schema assembled from host-supplied extensions. It accepts native transactions or atomic state transformations, validates before publishing, creates minimal delta steps for completed commands and exports shared document JSON. It does not know graph object types, physics, DOM elements or local storage. The reserved internal metadata attribute retains its historical name for compatibility; exported root metadata remains ordinary JSON attributes.
 
-`controller.history.state` provides the current immutable EditorState. `controller.applyTransaction(transaction)` is the shared entry point for future rich-text edits; it refreshes the spatial projection while preserving the active UI. `controller.history.toJSON()` exports committed content; controller export/save includes live layout and unfinished drafts, preserving existing autosave semantics. Registered root document attributes remain native schema fields. Additional root metadata is held in the reserved `__graphDocumentAttributes` schema attribute and unwrapped at the JSON boundary, so it also participates in undo. Consumers supply `textExtensions` for custom nodes/marks.
+`graph/documentSession.ts` is the notebook schema-composition helper. It registers standard text extensions and graph schemas, preserves graph attributes and validates every graph block, including graph ID uniqueness. A text-only host can instantiate `DocumentSession` without graph extensions. Rich text editing plugins and the editable text view are still the next implementation phase; extracting a session does not claim those are already mounted.
 
-See the [Tiptap UndoRedo extension](https://tiptap.dev/docs/editor/extensions/functionality/undo-redo).
+`graph/GraphDocument.ts` translates a selected graph block into the typed spatial projection and commits only that block into the latest document. A stale projection cannot replace surrounding paragraphs or sibling graphs. Explicit whole-document import is a separate commit path. Root metadata participates in the shared transaction/history. Default attributes and unsupported types/marks/attributes retain the existing import/export policy.
 
-## Reuse contract
+`GraphController` requires a host-owned session and optional graph ID. Several graph controllers can share the same session. They retain their own camera, selection, pointers, drafts, hull caches and live physics. Session subscriptions update affected graphs and shared history controls. ProseMirror structural sharing lets an unrelated paragraph transaction leave the graph's canvas snapshot unchanged. Disposal unsubscribes a graph view; it never destroys the host session.
 
-A `NotebookApp` owns its material root, SVG identifiers and keyboard focus. A reusable focus boundary restores canvas focus when the active control is removed or disabled, and never recovers focus from another editor or a host-page control. Embedded apps fill a sized host; persistent controllers need distinct storage keys. Disposal belongs to the host. Generic glass cannot read arbitrary DOM pixels: callers supply a scene adapter in CSS-pixel coordinates relative to the provider root. Shader failure/reduced transparency leaves usable native content.
+Physics positions remain working coordinates until a boundary. `model/liveLayout.ts` preserves those coordinates when a native transaction did not change the corresponding axis or parent. Layout synchronization is non-history; completed graph commands and drags are separate undoable transactions. Native text transactions retain normal ProseMirror grouping. Invalid changes reject before document state or history changes.
 
-The package builds four ESM entry points, declarations and CSS; no entry point mounts the app. Tiptap/ProseMirror dependencies are required by the notebook entry point and optional for controls/glass-only consumers. The standalone bootstrap alone owns page-level canvas styling and development diagnostics.
+The spatial projection still includes surrounding JSON for compatibility with existing standalone codecs. Those fields are not the authority for graph commands, saving or exporting: the graph adapter merges into the current session document. Removing those compatibility fields can accompany a future versioned codec change rather than forcing a data migration in this restructuring.
+
+## UI, materials and overlays
+
+The existing approved behavior and material parameters are retained. Native labels remain visible throughout modal animation. UI measurements use committed content/font revisions, not overlay progress. The canvas subscription excludes panel requests and toasts. Opening a sheet cannot own or modify graph layout, camera or text formatting.
+
+A scoped `GlassBackdropProvider` receives scene painting, CSS-pixel coordinates, glass surface bounds and modal animation progress. The shader processes that scene; it cannot sample arbitrary HTML without a scene adapter. `rendering/glass` contains the generic shader and browser/GPU implementation, while the React provider lives in `ui/primitives`. Generic shape math lives in `geometry`; DOM shape binding lives in `rendering/shapes`.
+
+The modal receives a fixed final blur field and an independent moving surface rectangle/progress. Controls anchor to the dynamic browser viewport while the graph retains its stable large viewport; keyboard offsets apply only to panel content padding. Toolbar visibility remains suppressed through sheet exit. Shadows and full-screen blur are not clipped by the material silhouette. Shader failure/reduced transparency leaves usable native content.
+
+## Public libraries and compatibility
+
+The package builds ESM entry points, declarations and CSS without mounting an application:
+
+- Root and `/ui`: reusable controls, design tokens, providers and native primitives.
+- `/document`: the headless session and document types; no graph or React imports.
+- `/graph`: GraphCanvas, GraphController, graph adapter, types and notebook schema composition.
+- `/notebook`: the composed NotebookView plus the existing NotebookApp/NotebookController/NotebookDocument API names.
+- `/glass`: generic GPU material renderer and CSS material binding.
+- `/tiptap`: persisted graph element extensions, without graph UI.
+
+`app/createNotebookController.ts` is the standalone compatibility facade. It supplies browser storage/clipboard and a session to the core GraphController. `NotebookApp` aliases NotebookView and `NotebookDocument` aliases the graph adapter. These are API aliases/convenience construction, not duplicate implementations. Existing import paths and named exports remain usable; new embedded components can receive an explicitly shared session.
+
+A host owns component disposal, sized containers and material/focus roots. Multiple independent persisted notes need distinct storage keys. Shared-session embedded graphs normally leave persistence to their host. No backend code exists yet. The browser entry points must never import a future Node/Codex server implementation.
+
+## Adding future capabilities
+
+A new graph node kind has two responsibilities: its saved content, validation and graph behavior under `graph/nodes`/`graph/model`, and its visual/editor component under `ui/components/graph/nodes`. The host composes their definitions explicitly. `graphObject` hierarchy type (node or group) and display kind (note, text block, timeline) are distinct concepts; adding a timeline should not duplicate grouping, selection, connection or history engines. We do not add unused kinds or a speculative registry before their schemas are defined.
+
+The rich text component belongs under `ui/components/rich-text`; the containing note screen stays under `ui/views`. Text-specific extensions/commands can have a headless text module when introduced. A graph Tiptap NodeView should reuse GraphCanvas and a controller over the parent document session. A detached sidebar editing a node body needs scoped transactions mapped into that same session; it must not create an independently saved document/history. Stable paragraph and graph-qualified object references belong in document/domain definitions, not DOM coordinates.
+
+AI chat is a view; AI proposal creation/approval/rejection are validated document commands. A future Codex bridge is an actual backend process outside browser `src`, with a browser client under `integrations`. Transport contracts should remain headless and server-safe. Rendering, network transport and AI code do not own alternate document authorities.
+
+Keep these as module boundaries inside the existing package until separate distribution is useful. Turning each folder into an independently published package now would add build/dependency overhead without changing the ownership rules. No architecture can eliminate every future refactor, but screens, node kinds and backend integrations can be added without moving the existing layers again.
 
 ## Remaining measured work
 
-The controller's gesture state machine is still large, and physics still checks sibling pairs. Do not change force laws or move work to a worker without profile evidence and interaction regression tests. Further candidates include settled-scene sleep, explicit geometry revision caches, endpoint clearance caching, and a GPU timing backend. These are intentionally documented rather than claimed complete. The current harness measures CPU stages, frame intervals and available JS heap; native GPU execution and iPhone keyboard behavior require physical-device tools.
+The graph gesture controller is still large, and physics still checks sibling pairs. This restructuring changes ownership and module boundaries, not force laws or shader quality. Further gesture extraction, workers, geometry caches or GPU backend changes need profile evidence and interaction tests. The performance harness measures CPU stages, frame intervals and available JS heap; native GPU execution and iPhone keyboard behavior require physical-device tools.

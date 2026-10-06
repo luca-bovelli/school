@@ -33,7 +33,7 @@ for (const file of [
   counts[file] = records.length;
 }
 const core = await fs.readFile(
-  path.join(root, "src/notebook/graph-core.js"),
+  path.join(root, "src/graph/runtime/graph-core.js"),
   "utf8",
 );
 const extracted = core.slice(0, core.indexOf("export {")).trim();

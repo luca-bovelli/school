@@ -1,9 +1,22 @@
 import squircle from "../../shapes/squircle.glsl";
 import { colourSpace } from "./commonShaders";
+/** Spatial ramp and kernel support are shared by the shader and buffer bounds. */
+export const progressiveBlurProfile = Object.freeze({
+  maxSigma: 12,
+  horizontalReach: 320,
+  horizontalViewportFraction: 0.24,
+  horizontalInset: 96,
+  horizontalInsetFraction: 0.2,
+  verticalReach: 200,
+  verticalViewportFraction: 0.22,
+  verticalInset: 108,
+});
+const p = progressiveBlurProfile;
+const float = (value: number) => value.toFixed(4);
 const field = `
-float proximity(vec2 p){
-  float horizontal=smoothstep(blurRectangle.x-min(240.,viewport.x*.18),blurRectangle.x+min(48.,blurRectangle.z*.1),p.x);
-  float vertical=smoothstep(max(0.,blurRectangle.y-min(160.,viewport.y*.18)),min(viewport.y,blurRectangle.y+72.),p.y);
+float proximity(vec2 position){
+  float horizontal=smoothstep(blurRectangle.x-min(${float(p.horizontalReach)},viewport.x*${float(p.horizontalViewportFraction)}),blurRectangle.x+min(${float(p.horizontalInset)},blurRectangle.z*${float(p.horizontalInsetFraction)}),position.x);
+  float vertical=smoothstep(max(0.,blurRectangle.y-min(${float(p.verticalReach)},viewport.y*${float(p.verticalViewportFraction)})),min(viewport.y,blurRectangle.y+${float(p.verticalInset)}),position.y);
   return mix(horizontal,vertical,blurAxis);
 }`;
 /** An axis-dependent variable Gaussian is separable when the varying axis is filtered first.

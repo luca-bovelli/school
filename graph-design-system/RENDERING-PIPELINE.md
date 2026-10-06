@@ -32,7 +32,7 @@ No frosting blur is applied to the rim or foreground DOM text. The optical appro
 
 `modalShaders.ts` computes a Gaussian whose standard deviation changes at each output pixel:
 `sigma(position) = 12 CSS px × proximity(position) × panelProgress`.
-Proximity is a smooth field along x for desktop or y for mobile. Desktop starts at most 240px left of the final panel; mobile starts at most 160px above its final sheet. Entry, exit and header dragging animate the radius and dimming through the panel's measured progress.
+Proximity is a smooth field along x for desktop or y for mobile. The ramp is defined once in `progressiveBlurProfile` and shared with buffer cropping. Desktop starts at most 320px left of the final panel (capped at 24% of viewport width), reaching full strength up to 96px inside it. Mobile starts at most 200px above its final sheet (capped at 22% of viewport height), reaching full strength 108px inside it. This spreads the radius increase over a wider region while retaining the 12px maximum. Entry, exit and header dragging animate the radius and dimming through the panel's measured progress.
 
 For an axis-dependent field, this Gaussian is exactly separable **when the varying axis is filtered first**. The second pass's neighbors then all have the same sigma as its output pixel. Desktop filters horizontally then vertically; mobile reverses that order. Each kernel uses normalized source-texel taps over ±3 sigma. This is a variable convolution, not interpolation between fixed blurry images or an opacity fade over a duplicate background.
 

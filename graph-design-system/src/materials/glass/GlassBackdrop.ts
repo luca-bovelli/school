@@ -1,6 +1,10 @@
 import { linearSceneFragment, vertex } from "./commonShaders";
 import { measureGlassGeometry } from "./geometry";
-import { blurFragment, modalFragment } from "./modalShaders";
+import {
+  blurFragment,
+  modalFragment,
+  progressiveBlurProfile,
+} from "./modalShaders";
 import { linearBlurType } from "./linearBlur";
 import { linkProgram } from "./webglProgram";
 import { materialFragment } from "./shaderSources";
@@ -303,7 +307,7 @@ export class GlassBackdrop {
     gl.uniform1i(u.scene, 0);
     gl.uniform2f(u.viewport, width, height);
     gl.uniform1f(u.sampleStep, 1 / scale);
-    gl.uniform1f(u.maxRadius, 12);
+    gl.uniform1f(u.maxRadius, progressiveBlurProfile.maxSigma);
     gl.uniform1f(u.blurProgress, surface.progress);
     gl.uniform1f(u.blurAxis, surface.axis === "y" ? 1 : 0);
     gl.uniform4f(
@@ -524,10 +528,26 @@ export class GlassBackdrop {
     const field = modalSurface ? localRect(modalSurface.fieldRectangle) : null;
     const progressiveRect = new DOMRect(
       modalSurface?.axis === "x"
-        ? Math.max(0, (field?.x || 0) - Math.min(240, width * 0.18) - 36)
+        ? Math.max(
+            0,
+            (field?.x || 0) -
+              Math.min(
+                progressiveBlurProfile.horizontalReach,
+                width * progressiveBlurProfile.horizontalViewportFraction,
+              ) -
+              progressiveBlurProfile.maxSigma * 3,
+          )
         : 0,
       modalSurface?.axis === "y"
-        ? Math.max(0, (field?.y || 0) - Math.min(160, height * 0.18) - 36)
+        ? Math.max(
+            0,
+            (field?.y || 0) -
+              Math.min(
+                progressiveBlurProfile.verticalReach,
+                height * progressiveBlurProfile.verticalViewportFraction,
+              ) -
+              progressiveBlurProfile.maxSigma * 3,
+          )
         : 0,
       0,
       0,
@@ -727,7 +747,7 @@ export class GlassBackdrop {
             progressiveRect.width,
             progressiveRect.height,
           );
-          gl.uniform1f(uniforms.maxRadius, 12);
+          gl.uniform1f(uniforms.maxRadius, progressiveBlurProfile.maxSigma);
           gl.uniform1f(uniforms.blurProgress, modalSurface?.progress || 0);
           gl.uniform1f(uniforms.blurAxis, modalSurface?.axis === "y" ? 1 : 0);
           gl.uniform4f(

@@ -99,6 +99,9 @@ for (const name of names) {
             ]
               .map((e) => e.textContent)
               .join("|");
+            window.__graphCameraAtUpload = JSON.stringify(
+              window.notebookDebug?.camera,
+            );
           }
           return original.apply(this, args);
         };
@@ -118,6 +121,7 @@ for (const name of names) {
         // Freeze both body physics and cosmetic port motion for the layout comparison.
         // Production keeps both running; the interaction suite checks that separately.
         c.engine.step = () => {};
+        window.__routingFrame = c.frame.bind(c);
         c.command(() => {
           for (const edge of Object.values(c.document.edges))
             if (edge.label) edge.label += ".";
@@ -289,6 +293,9 @@ for (const name of names) {
       assert.deepEqual(await snapshot(), before);
       await page.evaluate(() => {
         const c = window.notebookDebug;
+        // The modal comparison is finished. Re-route around the expanded face,
+        // so the wrapping fixture does not compare text occluded by a stale edge.
+        c.frame = window.__routingFrame;
         c.command(() => {
           c.document.objects.n3.label =
             "A deliberately long label that wraps onto multiple lines in its native layout";
@@ -297,6 +304,18 @@ for (const name of names) {
       await page.waitForFunction(
         () =>
           window.__graphTextAtUpload?.includes("A deliberately long label") &&
+          !document.querySelector("[data-glass-source-pending]"),
+      );
+      await page.evaluate(async () => {
+        const c = window.notebookDebug;
+        c.fit();
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        c.frame = () => {};
+      });
+      await page.waitForFunction(
+        () =>
+          window.__graphCameraAtUpload ===
+            JSON.stringify(window.notebookDebug.camera) &&
           !document.querySelector("[data-glass-source-pending]"),
       );
       const wrapped = await snapshot();
@@ -394,8 +413,8 @@ for (const name of names) {
         for (const x of [350, 360, 365, 366, 367, 372, 380]) {
           const value =
             pixels.data[(91 * canvas.width + Math.floor(x - rect.x)) * 4];
-          const start = 400 - Math.min(240, 512 * 0.18),
-            end = 400 + 11.2,
+          const start = 400 - Math.min(320, 512 * 0.24),
+            end = 400 + 22.4,
             t = Math.max(0, Math.min(1, (x + 0.5 - start) / (end - start))),
             p = t * t * (3 - 2 * t),
             sigma = 12 * p;

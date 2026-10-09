@@ -13,6 +13,7 @@ await build({
     notebook: "src/entries/notebook.ts",
     glass: "src/rendering/glass/index.ts",
     tiptap: "src/graph/nodes/schema.ts",
+    "rich-text": "src/entries/rich-text.ts",
   },
   absWorkingDir: root,
   bundle: true,
@@ -34,6 +35,8 @@ await build({
     "@tiptap/core",
     "@tiptap/pm/*",
     "@tiptap/starter-kit",
+    "@tiptap/extension-*",
+    "@tiptap/markdown",
   ],
 });
 await new Promise((resolve, reject) => {
@@ -64,6 +67,7 @@ for (const [source, target] of [
   ["src/ui/graph-theme.css", "graph-theme.css"],
   ["src/ui/components/graph/graph.css", "notebook.css"],
   ["src/ui/primitives/sheet.css", "sheet.css"],
+  ["src/ui/components/rich-text/rich-text.css", "rich-text.css"],
   ["src/rendering/glass/material.css", "materials/glass/material.css"],
   ["assets/montserrat-latin.woff2", "assets/montserrat-latin.woff2"],
   ["assets/LICENSE", "assets/LICENSE"],

@@ -45,6 +45,26 @@ assert.equal(typeof graphLibrary.GraphController, "function");
 console.log(
   "PASS Compiled document and graph entry points import independently without browser globals",
 );
+const richTextLibrary = await import(
+  pathToFileURL(path.join(root, "lib/rich-text.js"))
+);
+const richText = new richTextLibrary.RichTextController({
+  type: "doc",
+  content: [
+    {
+      type: "heading",
+      attrs: { level: 2 },
+      content: [{ type: "text", text: "Native note" }],
+    },
+  ],
+});
+assert.equal(richText.editor.state, richText.session.state);
+assert.equal(richText.state.doc.firstChild.type.name, "heading");
+assert.equal(richText.title, "Native note");
+richText.dispose();
+console.log(
+  "PASS Compiled rich text entry point and JSON controller initialize without browser globals",
+);
 const notebook = await import(
   pathToFileURL(path.join(root, "lib/notebook.js"))
 );

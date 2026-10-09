@@ -26,6 +26,11 @@
     "./glass.css": "./lib/materials/glass/material.css",
     "./graph-theme.css": "./lib/graph-theme.css",
     "./sheet.css": "./lib/sheet.css",
+    "./rich-text.css": "./lib/rich-text.css",
+    "./rich-text": {
+      "types": "./lib/types/entries/rich-text.d.ts",
+      "import": "./lib/rich-text.js"
+    },
     "./document": {
       "types": "./lib/types/entries/document.d.ts",
       "import": "./lib/document.js"
@@ -71,19 +76,37 @@
     "verify:performance": "node scripts/verify-performance.mjs",
     "verify:production": "node scripts/verify-production.mjs local",
     "verify:architecture": "node scripts/verify-architecture.mjs",
-    "verify:session": "node scripts/verify-session.mjs"
+    "verify:session": "node scripts/verify-session.mjs",
+    "verify:text": "node scripts/verify-rich-text.mjs chromium && node scripts/verify-rich-text.mjs webkit"
   },
   "peerDependencies": {
+    "@tiptap/extension-list": "^3.31.4",
+    "@tiptap/extension-highlight": "^3.31.4",
+    "@tiptap/extension-image": "^3.31.4",
+    "@tiptap/extension-placeholder": "^3.31.4",
+    "@tiptap/extension-table": "^3.31.4",
+    "@tiptap/extension-text-align": "^3.31.4",
+    "@tiptap/extension-text-style": "^3.31.4",
+    "@tiptap/markdown": "^3.31.4",
     "@tiptap/core": "^3.31.4",
+    "@tiptap/pm": "^3.31.4",
+    "@tiptap/starter-kit": "^3.31.4",
     "lucide-react": "^0.468.0",
     "motion": "^12.23.24",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1",
-    "@tiptap/pm": "^3.31.4",
-    "@tiptap/starter-kit": "^3.31.4"
+    "react-dom": "^19.1.1"
   },
   "devDependencies": {
+    "@tiptap/extension-list": "3.31.4",
     "@tiptap/core": "3.31.4",
+    "@tiptap/extension-highlight": "3.31.4",
+    "@tiptap/extension-image": "3.31.4",
+    "@tiptap/extension-placeholder": "3.31.4",
+    "@tiptap/extension-table": "3.31.4",
+    "@tiptap/extension-text-align": "3.31.4",
+    "@tiptap/extension-text-style": "3.31.4",
+    "@tiptap/markdown": "3.31.4",
+    "@tiptap/pm": "3.31.4",
     "@tiptap/starter-kit": "3.31.4",
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
@@ -91,10 +114,33 @@
     "playwright": "1.62.1",
     "postcss": "^8.5.28",
     "prettier": "^3.9.9",
-    "typescript": "^5.9.3",
-    "@tiptap/pm": "3.31.4"
+    "typescript": "^5.9.3"
   },
   "peerDependenciesMeta": {
+    "@tiptap/extension-list": {
+      "optional": true
+    },
+    "@tiptap/extension-highlight": {
+      "optional": true
+    },
+    "@tiptap/extension-image": {
+      "optional": true
+    },
+    "@tiptap/extension-placeholder": {
+      "optional": true
+    },
+    "@tiptap/extension-table": {
+      "optional": true
+    },
+    "@tiptap/extension-text-align": {
+      "optional": true
+    },
+    "@tiptap/extension-text-style": {
+      "optional": true
+    },
+    "@tiptap/markdown": {
+      "optional": true
+    },
     "@tiptap/core": {
       "optional": true
     },

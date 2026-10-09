@@ -44,3 +44,5 @@ export {
 } from "./rendering/native/NativeTextCache";
 export type { TextTile } from "./rendering/native/NativeTextCache";
 export { layoutBox } from "./rendering/native/layoutBox";
+export { ElementBackdrop } from "./rendering/native/ElementBackdrop";
+export { rasterizeElement } from "./rendering/native/DOMSnapshot";

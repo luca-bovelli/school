@@ -46,6 +46,36 @@ if (local) {
       await fs.readFile(path.join(root, "qa/netlify-deployment.json"), "utf8"),
     ).url;
 const records = [];
+async function verifyAssets(page) {
+  const assets = await page
+    .locator("script[src],link[rel=stylesheet]")
+    .evaluateAll((els) =>
+      els
+        .map(
+          (e) =>
+            new URL(
+              e.getAttribute("src") || e.getAttribute("href"),
+              location.href,
+            ).pathname,
+        )
+        .filter((p) => p.startsWith("/assets/")),
+    );
+  for (const asset of assets) {
+    const response = await page.request.get(url + asset);
+    assert.equal(response.status(), 200);
+    const expected = await fs.readFile(path.join(dist, asset.slice(1)));
+    assert.equal(
+      crypto
+        .createHash("sha256")
+        .update(await response.body())
+        .digest("hex"),
+      crypto.createHash("sha256").update(expected).digest("hex"),
+      "Published asset must match the tested production build",
+    );
+    if (!local) assert.match(response.headers()["cache-control"], /immutable/);
+  }
+  return assets;
+}
 try {
   for (const [name, engine] of [
     ["chromium", chromium],
@@ -89,34 +119,7 @@ try {
           "undefined",
           "Production must omit the debug controller",
         );
-        const assets = await page
-          .locator("script[src],link[rel=stylesheet]")
-          .evaluateAll((els) =>
-            els
-              .map(
-                (e) =>
-                  new URL(
-                    e.getAttribute("src") || e.getAttribute("href"),
-                    location.href,
-                  ).pathname,
-              )
-              .filter((p) => p.startsWith("/assets/")),
-          );
-        for (const asset of assets) {
-          const response = await page.request.get(url + asset);
-          assert.equal(response.status(), 200);
-          const expected = await fs.readFile(path.join(dist, asset.slice(1)));
-          assert.equal(
-            crypto
-              .createHash("sha256")
-              .update(await response.body())
-              .digest("hex"),
-            crypto.createHash("sha256").update(expected).digest("hex"),
-            "Published asset must match the tested production build",
-          );
-          if (!local)
-            assert.match(response.headers()["cache-control"], /immutable/);
-        }
+        const assets = await verifyAssets(page);
         await captureFrame(page, {
           path: path.join(out, prefix + "-canvas.png"),
         });
@@ -173,6 +176,82 @@ try {
           "PASS " +
             prefix +
             " production assets, real glass/blur, stable text, toolbar restoration and native controls",
+        );
+        const textResponse = await page.goto(url + "/rich-text/index.html");
+        assert.equal(textResponse.status(), 200);
+        await page.waitForSelector(
+          '.glass-surface__backdrop[data-refracted="true"]',
+        );
+        assert.equal(
+          await page.evaluate(() => typeof window.richTextDebug),
+          "undefined",
+        );
+        const textAssets = await verifyAssets(page);
+        const content = page.getByRole("textbox", {
+          name: "Note content",
+          exact: true,
+        });
+        // Native selection works for touch documents too, where desktop Ctrl+A is unavailable.
+        const selectDocument = () =>
+          content.evaluate((element) => {
+            element.focus();
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            document.dispatchEvent(new Event("selectionchange"));
+          });
+        const press = (element) => (mobile ? element.tap() : element.click());
+        await selectDocument();
+        await page.keyboard.type("Production note");
+        assert.equal(await content.textContent(), "Production note");
+        await selectDocument();
+        await press(page.getByRole("button", { name: "Bold", exact: true }));
+        assert.equal(
+          await content.locator("strong").textContent(),
+          "Production note",
+        );
+        await press(page.getByRole("button", { name: "Undo", exact: true }));
+        assert.equal(await content.locator("strong").count(), 0);
+        await press(page.getByRole("button", { name: "Redo", exact: true }));
+        assert.equal(
+          await content.locator("strong").textContent(),
+          "Production note",
+        );
+        const nativeLayout = () =>
+          content.evaluate((element) =>
+            Array.from(element.children).map((child) => {
+              const r = child.getBoundingClientRect();
+              return [r.x, r.y, r.width, r.height];
+            }),
+          );
+        const textBefore = await nativeLayout();
+        await press(page.getByRole("button", { name: "View", exact: true }));
+        await press(
+          page.getByRole("menuitem", { name: "Find and replace", exact: true }),
+        );
+        await page.waitForFunction(
+          () =>
+            document.querySelector('[data-progressive-blur="true"]') &&
+            getComputedStyle(document.querySelector(".rich-text-toolbar-dock"))
+              .visibility === "hidden",
+        );
+        assert.deepEqual(await nativeLayout(), textBefore);
+        await captureFrame(page, {
+          path: path.join(out, prefix + "-text-panel.png"),
+        });
+        assert.deepEqual(errors, []);
+        records.push({
+          prefix: prefix + "-rich-text",
+          url,
+          assets: textAssets,
+          errors,
+        });
+        console.log(
+          "PASS " +
+            prefix +
+            " separate rich text production assets, formatting/history, shader and stable modal layout",
         );
         await page.close();
       }

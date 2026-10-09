@@ -9,11 +9,11 @@ import {
   undoDepth,
 } from "@tiptap/pm/history";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
-import { EditorState, type Transaction } from "@tiptap/pm/state";
+import { EditorState, type Plugin, type Transaction } from "@tiptap/pm/state";
 import type { DocumentJSON, JSONNode } from "./types";
 // Metadata participates in the same transaction/history as the document content.
 // Import/export keeps arbitrary existing root attributes losslessly.
-const DocumentAttributes = Extension.create({
+export const DocumentAttributes = Extension.create({
   name: "graphDocumentAttributes",
   addGlobalAttributes: () => [
     {
@@ -32,6 +32,9 @@ export interface DocumentChange {
   origin?: unknown;
 }
 export interface DocumentSessionOptions {
+  /** An editing adapter can supply its exact schema and plugins; state/history stay shared. */
+  schema?: Schema;
+  plugins?: readonly Plugin[];
   extensions?: Extensions;
   preserveDefaultAttributes?: readonly string[];
   validate?: (document: DocumentJSON) => void;
@@ -40,17 +43,17 @@ export interface DocumentSessionOptions {
 export class DocumentSession {
   readonly schema: Schema;
   private current: EditorState;
-  private readonly plugins = [history({ depth: 60 })];
+  private readonly plugins: readonly Plugin[];
   private readonly preserveDefaultAttributes: Set<string>;
   private readonly validate?: DocumentSessionOptions["validate"];
   private listeners = new Set<(change: DocumentChange) => void>();
   constructor(document: DocumentJSON, options: DocumentSessionOptions = {}) {
+    this.plugins = options.plugins || [history({ depth: 60 })];
     this.preserveDefaultAttributes = new Set(options.preserveDefaultAttributes);
     this.validate = options.validate;
-    this.schema = getSchema([
-      ...(options.extensions || [StarterKit]),
-      DocumentAttributes,
-    ]);
+    this.schema =
+      options.schema ||
+      getSchema([...(options.extensions || [StarterKit]), DocumentAttributes]);
     this.current = EditorState.create({
       schema: this.schema,
       doc: this.parse(document),
@@ -74,14 +77,17 @@ export class DocumentSession {
     };
   };
   /** Build and validate an entire change before publishing it to any editor. */
-  transact(build: (state: EditorState) => EditorState, origin?: unknown) {
-    const previous = this.current;
-    const state = build(previous);
-    if (state === previous) return false;
+  validateState(state: EditorState) {
     if (state.schema !== this.schema)
       throw Error("A transaction belongs to a different document schema.");
     state.doc.check();
     this.validate?.(this.serialize(state.doc));
+  }
+  transact(build: (state: EditorState) => EditorState, origin?: unknown) {
+    const previous = this.current;
+    const state = build(previous);
+    if (state === previous) return false;
+    this.validateState(state);
     this.current = state;
     const change = { state, previous, origin };
     for (const listener of this.listeners) listener(change);

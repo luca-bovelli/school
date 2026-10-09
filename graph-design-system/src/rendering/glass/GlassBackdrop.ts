@@ -486,10 +486,13 @@ export class GlassBackdrop {
     if (!this.targets.size || document.hidden) return;
     // Layout is sampled every presentation frame. Moving glass must never reuse
     // a texture anchored to its previous screen position; static signatures still skip work.
+    const transparency =
+      this.options.root?.()?.dataset.transparency ||
+      document.documentElement.dataset.transparency;
     const reduced =
       this.options.reducedTransparency?.() ??
-      (document.documentElement.dataset.transparency === "reduce" ||
-        (document.documentElement.dataset.transparency !== "normal" &&
+      (transparency === "reduce" ||
+        (transparency !== "normal" &&
           matchMedia("(prefers-reduced-transparency: reduce)").matches) ||
         matchMedia("(prefers-contrast: more)").matches);
     if (reduced) {

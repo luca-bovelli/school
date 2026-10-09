@@ -94,8 +94,7 @@ let deploy = await api("sites/" + site.id + "/deploys", {
   body: JSON.stringify({
     files: digests,
     draft: false,
-    title:
-      "Shared native rendering, true progressive blur and performance improvements",
+    title: process.argv[2] || "Graph Notes update",
   }),
 });
 for (const [name, bytes] of contents) {

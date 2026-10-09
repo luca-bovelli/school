@@ -113,6 +113,9 @@ export function attachSquircleShapes(root: HTMLElement) {
     for (const host of root.querySelectorAll<HTMLElement>("*")) {
       if (
         !(host instanceof HTMLElement) ||
+        // Editable document DOM belongs to its editor. Styling its decoration spans
+        // imperatively causes the editor and shape observer to repeatedly repair each other.
+        host.closest('[contenteditable="true"]') ||
         host.matches(
           "canvas,.sheet-panel,.sheet-header,.sheet-surface,.sheet-surface__fill,.notebook-menu",
         )

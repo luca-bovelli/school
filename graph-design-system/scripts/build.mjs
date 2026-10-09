@@ -160,6 +160,37 @@ await fs.writeFile(
 await fs.writeFile(path.join(root, "preview/index.html"), appHTML);
 console.log("Built React Graph Notes and component library.");
 
+const textBuild = await esbuild.build({
+  loader: { ".glsl": "text" },
+  entryPoints: [path.join(root, "src/app/rich-text.tsx")],
+  bundle: true,
+  write: false,
+  minify: true,
+  format: "iife",
+  target: ["es2022"],
+  jsx: "automatic",
+  nodePaths: [moduleRoot],
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    __GRAPH_DEBUG__: process.argv.includes("--production") ? "false" : "true",
+  },
+});
+const textCSS = await fs.readFile(
+  path.join(root, "src/ui/components/rich-text/rich-text.css"),
+  "utf8",
+);
+const textHTML =
+  '<!doctype html><html lang="en" data-theme="graph-dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#000000"><title>Notes — Rich text prototype</title><style>' +
+  appCSS +
+  "\n" +
+  textCSS +
+  '</style></head><body data-graph-ui><div id="root"></div><script>' +
+  textBuild.outputFiles[0].text.replaceAll("</script", "<\\/script") +
+  "</script></body></html>";
+await fs.mkdir(path.join(root, "preview/rich-text"), { recursive: true });
+await fs.writeFile(path.join(root, "preview/rich-text/index.html"), textHTML);
+console.log("Built separate rich text prototype at /rich-text/index.html.");
+
 await fs.mkdir(path.join(root, "preview/glass-lab"), { recursive: true });
 await fs.copyFile(
   path.join(root, "dev/glass-lab/index.html"),

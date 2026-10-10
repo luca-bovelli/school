@@ -148,7 +148,12 @@ function GraphCanvasImpl({
           ":" +
           Object.entries(c.document.layout.positions)
             .map(
-              ([id, p]) => id + ":" + p[0].toFixed(1) + "," + p[1].toFixed(1),
+              ([id, p]) =>
+                id +
+                ":" +
+                Math.round(p[0] * cam.z) +
+                "," +
+                Math.round(p[1] * cam.z),
             )
             .join(";") +
           ":" +
@@ -156,12 +161,7 @@ function GraphCanvasImpl({
           ":" +
           [...c.visualScales]
             .map(([id, scale]) => id + ":" + scale.toFixed(4))
-            .join(";") +
-          ":" +
-          (c.selected.length &&
-          !matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? Math.floor(now / 80)
-            : 0),
+            .join(";"),
       );
       if (c.profiler.enabled)
         c.profiler.record("frame.cpu", performance.now() - renderStart);
